@@ -1,4 +1,4 @@
-package com.molokosoft.decisionengine.network.backend.model.dto.security.dto
+package com.molokosoft.decisionengine.network.backend.model.dto.security
 
 import kotlinx.serialization.Serializable
 

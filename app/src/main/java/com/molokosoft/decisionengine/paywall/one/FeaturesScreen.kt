@@ -17,15 +17,20 @@ import androidx.compose.foundation.layout.Row
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
@@ -36,6 +41,17 @@ import com.molokosoft.decisionengine.theme.LocalAppTypography
 import com.molokosoft.decisionengine.theme.SoftMint
 import com.molokosoft.decisionengine.theme.SoftLavender
 import com.molokosoft.decisionengine.theme.SoftOrange
+import com.molokosoft.decisionengine.paywall.one.dialogs.HiddenBiasesDialog
+import com.molokosoft.decisionengine.paywall.one.dialogs.HiddenFactorsDialog
+import com.molokosoft.decisionengine.paywall.one.dialogs.YourNextStepsDialog
+import com.molokosoft.decisionengine.paywall.one.dialogs.YourResultsDialog
+
+private enum class FeatureBenefit {
+    HiddenBiases,
+    HiddenFactors,
+    Results,
+    NextSteps
+}
 
 @Composable
 fun FeatureTile(
@@ -50,15 +66,18 @@ fun FeatureTile(
     Column(
         modifier = modifier
             .aspectRatio(1f)
+            .shadow(4.dp, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 shape = RoundedCornerShape(12.dp),
                 color = backgroundColor
             )
             .border(
-                width = 1.dp,
-                color = DecisionBlue,
+                width = 2.dp,
+                color = Color.White,
                 shape = RoundedCornerShape(12.dp)
             )
+            .clickable(onClick = onClicked)
             .padding(8.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -107,8 +126,6 @@ fun FeatureTile(
                 .height(8.dp)
         )
 
-        val shape =
-
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.75f)
@@ -119,7 +136,7 @@ fun FeatureTile(
                 )
                 .border(
                     width = 1.dp,
-                    color = Color.Black,
+                    color = Color.White,
                     shape = RoundedCornerShape(12.dp)
                 ),
             contentAlignment = Alignment.Center
@@ -147,6 +164,7 @@ fun FeaturesScreen(
     onDeclineClicked: () -> Unit
 ){
     val typography = LocalAppTypography.current
+    var selectedFeature by remember { mutableStateOf<FeatureBenefit?>(null) }
 
     Column(
         modifier = modifier
@@ -158,16 +176,13 @@ fun FeaturesScreen(
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ){
-        Spacer(
-            modifier = Modifier
-                .height(32.dp)
-        )
+        Spacer(modifier = Modifier.height(48.dp))
 
         Image(
             painter = painterResource(id = R.drawable.decisionenginelogonew),
             contentDescription = null,
             modifier = Modifier
-                .fillMaxWidth(0.25f)
+                .fillMaxWidth(0.35f)
                 .aspectRatio(1f)
         )
 
@@ -190,8 +205,12 @@ fun FeaturesScreen(
                     append("Decision.")
                 }
             },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
             textAlign = TextAlign.Center,
             fontSize = typography.titleLarge.fontSize,
+            fontWeight = FontWeight.SemiBold,
             color = Color.Black
         )
 
@@ -202,11 +221,12 @@ fun FeaturesScreen(
 
         Text(
             text = "Tap each card to uncover what your results might reveal.",
-            textAlign = TextAlign.Center,
-            fontSize = typography.titleSmall.fontSize * 1.1f,
-            color = Color.Black,
             modifier = Modifier
-                .padding(horizontal = 2.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            textAlign = TextAlign.Center,
+            fontSize = typography.bodyLarge.fontSize,
+            color = Color.Black
         )
 
         Spacer(
@@ -216,8 +236,7 @@ fun FeaturesScreen(
 
         Column(
             modifier = Modifier
-                .padding(horizontal = 2.dp)
-                .fillMaxWidth()
+                .fillMaxWidth(0.92f)
                 .aspectRatio(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -237,7 +256,7 @@ fun FeaturesScreen(
                     textColor = Color.Black,
                     backgroundColor = DecisionBlueLight,
                     onClicked = {
-
+                        selectedFeature = FeatureBenefit.HiddenBiases
                     }
                 )
 
@@ -250,7 +269,7 @@ fun FeaturesScreen(
                     textColor = Color.Black,
                     backgroundColor = SoftMint,
                     onClicked = {
-
+                        selectedFeature = FeatureBenefit.HiddenFactors
                     }
                 )
             }
@@ -270,7 +289,7 @@ fun FeaturesScreen(
                     textColor = Color.Black,
                     backgroundColor = SoftLavender,
                     onClicked = {
-
+                        selectedFeature = FeatureBenefit.Results
                     }
                 )
 
@@ -283,10 +302,11 @@ fun FeaturesScreen(
                     textColor = Color.Black,
                     backgroundColor = SoftOrange,
                     onClicked = {
-
+                        selectedFeature = FeatureBenefit.NextSteps
                     }
                 )
             }
+
         }
 
         Spacer(
@@ -315,8 +335,18 @@ fun FeaturesScreen(
             Text(
                 text = "Unlock Your Insights",
                 textAlign = TextAlign.Center,
-                color = Color.White
+                color = Color.White,
+                fontSize = typography.bodyLarge.fontSize,
+                fontWeight = FontWeight.SemiBold
             )
         }
+    }
+
+    when (selectedFeature) {
+        FeatureBenefit.HiddenBiases -> HiddenBiasesDialog { selectedFeature = null }
+        FeatureBenefit.HiddenFactors -> HiddenFactorsDialog { selectedFeature = null }
+        FeatureBenefit.Results -> YourResultsDialog { selectedFeature = null }
+        FeatureBenefit.NextSteps -> YourNextStepsDialog { selectedFeature = null }
+        null -> Unit
     }
 }

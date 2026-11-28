@@ -28,9 +28,15 @@ import com.molokosoft.decisionengine.billing.model.BillingProduct
 import com.molokosoft.decisionengine.billing.model.SubscriptionProduct
 import com.molokosoft.decisionengine.network.backend.DecisionEngineClient
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.DecisionAnalysisResult
-import com.molokosoft.decisionengine.network.backend.model.dto.decision.SafetyClassification
-import com.molokosoft.decisionengine.network.backend.model.dto.security.dto.PromptReconnaissanceResult
+import com.molokosoft.decisionengine.network.backend.model.dto.security.SafetyClassification
+import com.molokosoft.decisionengine.network.backend.model.dto.security.PromptReconnaissanceResult
 import com.molokosoft.decisionengine.network.backend.model.responses.quiz.QuizResponse
+import com.molokosoft.decisionengine.network.backend.model.requests.quiz.QuizTextEvaluationRequest
+import com.molokosoft.decisionengine.network.backend.model.dto.quiz.QuizTextEvaluationContext
+import com.molokosoft.decisionengine.network.backend.model.dto.quiz.QuizTextEvaluationCriterion
+import com.molokosoft.decisionengine.network.backend.model.dto.quiz.QuizTextEvaluationCriterionContext
+import com.molokosoft.decisionengine.network.backend.model.dto.quiz.QuizTextEvaluationCriterionMetadata
+import com.molokosoft.decisionengine.network.backend.model.dto.quiz.QuizTextEvaluationQuestion
 import com.molokosoft.decisionengine.repositories.AiAnalysisResult
 import com.molokosoft.decisionengine.repositories.DecisionRepository
 import com.molokosoft.decisionengine.repositories.model.OptionAnalysis
@@ -45,6 +51,7 @@ import kotlin.String
 
 sealed interface QuizGenerationState {
     data object Generating : QuizGenerationState
+    data object EvaluatingTextAnswer : QuizGenerationState
     data class Ready(val response: QuizResponse) : QuizGenerationState
     data class Question(val question: QuizQuestion) : QuizGenerationState
     data object Completed : QuizGenerationState
@@ -78,7 +85,10 @@ class NewDecisionViewModel(
         _draft.asStateFlow()
 
     private val _quizAnswers = MutableStateFlow<Map<String, QuizAnswer>>(emptyMap())
+    private val _quizTextEvaluations = MutableStateFlow<Map<String, List<QuizTextEvaluation>>>(emptyMap())
+    private val _isEvaluatingTextAnswer = MutableStateFlow(false)
     private val _calculatedQuizCriteria = MutableStateFlow<List<QuizCriterion>?>(null)
+    private var quizDecisionCategory = "Other"
 
     private val personalityDescription =
         "Your answers suggest that you like to understand what matters to you before making a choice. You tend to compare options by looking at how well they fit your priorities."
@@ -102,9 +112,10 @@ class NewDecisionViewModel(
     private val _quizQuestionIndex = MutableStateFlow<Int?>(null)
 
     val quizGenerationState: StateFlow<QuizGenerationState> =
-        combine(draft, _quizQuestionIndex) { currentDraft, quizQuestionIndex ->
+        combine(draft, _quizQuestionIndex, _isEvaluatingTextAnswer) { currentDraft, quizQuestionIndex, isEvaluatingTextAnswer ->
             currentDraft.quiz?.let { quiz ->
                 when {
+                    isEvaluatingTextAnswer -> QuizGenerationState.EvaluatingTextAnswer
                     quizQuestionIndex == null -> QuizGenerationState.Ready(quiz)
                     quizQuestionIndex < quiz.result.questions.size ->
                         QuizGenerationState.Question(quiz.result.questions[quizQuestionIndex])
@@ -219,6 +230,8 @@ class NewDecisionViewModel(
             _draft.value = DecisionDraft()
             _quizQuestionIndex.value = null
             _quizAnswers.value = emptyMap()
+            _quizTextEvaluations.value = emptyMap()
+            _isEvaluatingTextAnswer.value = false
             _calculatedQuizCriteria.value = null
             _analysisDone.value = false
             _showWaitingForAnalysisScreen.value = false
@@ -229,11 +242,15 @@ class NewDecisionViewModel(
 
     fun startQuiz() {
         _quizAnswers.value = emptyMap()
+        _quizTextEvaluations.value = emptyMap()
+        _isEvaluatingTextAnswer.value = false
         _calculatedQuizCriteria.value = null
         _quizQuestionIndex.value = 0
     }
 
     fun advanceQuiz(answer: QuizAnswer? = null) {
+        if (_isEvaluatingTextAnswer.value) return
+
         val currentIndex = _quizQuestionIndex.value ?: return
         val quiz = _draft.value.quiz?.result ?: return
         val question = quiz.questions.getOrNull(currentIndex) ?: return
@@ -242,6 +259,41 @@ class NewDecisionViewModel(
             _quizAnswers.update { it + (question.id to answer) }
         }
 
+        if (question is TextInputQuizQuestion && answer is QuizAnswer.TextInput) {
+            _isEvaluatingTextAnswer.value = true
+            viewModelScope.launch {
+                try {
+                    val response = decisionEngineClient.evaluateQuizText(
+                        question.toTextEvaluationRequest(quiz, answer.value)
+                    )
+                    if (response != null &&
+                        _quizQuestionIndex.value == currentIndex &&
+                        _draft.value.quiz?.result?.quizId == quiz.quizId
+                    ) {
+                        _quizTextEvaluations.update {
+                            it + (question.id to response.evaluations.evaluations)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("Quiz", "Could not evaluate text answer", e)
+                } finally {
+                    if (_quizQuestionIndex.value == currentIndex &&
+                        _draft.value.quiz?.result?.quizId == quiz.quizId
+                    ) {
+                        moveToNextQuizQuestion(currentIndex, quiz)
+                    }
+                    _isEvaluatingTextAnswer.value = false
+                }
+            }
+            return
+        }
+
+        moveToNextQuizQuestion(currentIndex, quiz)
+    }
+
+    private fun moveToNextQuizQuestion(currentIndex: Int, quiz: Quiz) {
         val nextIndex = currentIndex + 1
         _quizQuestionIndex.value = nextIndex
 
@@ -249,6 +301,43 @@ class NewDecisionViewModel(
             calculateQuizResults()
         }
     }
+
+    private fun TextInputQuizQuestion.toTextEvaluationRequest(
+        quiz: Quiz,
+        answer: String
+    ): QuizTextEvaluationRequest = QuizTextEvaluationRequest(
+        question = QuizTextEvaluationQuestion(
+            id = id,
+            question = question,
+            additionalContext = QuizTextEvaluationContext(
+                category = quizDecisionCategory,
+                phase = "personal_discovery",
+                metadata = mapOf(
+                    "generatedBy" to "DecisionEngine",
+                    "version" to "1"
+                )
+            )
+        ),
+        answer = answer,
+        criteria = criteria.map { questionCriterion ->
+            val criterion = quiz.criteria.firstOrNull { it.id == questionCriterion.criterionId }
+            val criterionId = questionCriterion.criterionId
+            QuizTextEvaluationCriterion(
+                criterionId = criterionId,
+                positiveSignals = questionCriterion.impactRules.positiveSignals,
+                negativeSignals = questionCriterion.impactRules.negativeSignals,
+                metadata = QuizTextEvaluationCriterionMetadata(
+                    category = quizDecisionCategory.lowercase(),
+                    initialWeight = criterion?.initialWeight ?: 5,
+                    description = criterion?.description.orEmpty(),
+                    additionalContext = QuizTextEvaluationCriterionContext(
+                        importanceArea = criterionId,
+                        tags = criterionId.split('_').filter { it.isNotBlank() }
+                    )
+                )
+            )
+        }
+    )
 
     fun returnToQuizStartScreen() {
         _quizQuestionIndex.value = null
@@ -362,11 +451,7 @@ class NewDecisionViewModel(
     fun setTitle(title: String) {
         if (_draft.value.title.isBlank()) {
             viewModelScope.launch {
-                val isHarmful =
-                    isInputHarmfulOrAPrompt(title)
-
-                if (!isHarmful)
-                    getCriteriaSuggestions(title)
+                isInputHarmfulOrAPrompt(title)
             }
         }
 
@@ -379,7 +464,14 @@ class NewDecisionViewModel(
         _draft.update {
             it.copy(
                 yesOrNoDecision =
-                    yesOrNoDecision
+                    yesOrNoDecision,
+                criteria = if (yesOrNoDecision) {
+                    it.criteriaSuggestions.map { suggestion ->
+                        Criterion(name = suggestion.name, importance = 5)
+                    }
+                } else {
+                    emptyList()
+                }
             )
         }
 
@@ -391,9 +483,9 @@ class NewDecisionViewModel(
         deleteOption("Default")
     }
     fun setOption(option: Option) {
-        viewModelScope.launch {
-            isInputHarmfulOrAPrompt(option.name)
-        }
+//        viewModelScope.launch {
+//            isInputHarmfulOrAPrompt(option.name)
+//        }
 
         _draft.update {
             it.copy(
@@ -615,15 +707,25 @@ class NewDecisionViewModel(
 
         _draft.update {
             it.copy(
-                criteriaSuggestions = result
+                criteriaSuggestions = result,
+                criteria = if (it.yesOrNoDecision && it.criteria.isEmpty()) {
+                    result.map { suggestion ->
+                        Criterion(name = suggestion.name, importance = 5)
+                    }
+                } else {
+                    it.criteria
+                }
             )
         }
     }
 
-    suspend fun generateQuiz(decisionTitle: String) {
+    suspend fun generateQuiz(decisionTitle: String, category: String = "Other") {
         _quizQuestionIndex.value = null
         _quizAnswers.value = emptyMap()
+        _quizTextEvaluations.value = emptyMap()
+        _isEvaluatingTextAnswer.value = false
         _calculatedQuizCriteria.value = null
+        quizDecisionCategory = category
 
         _draft.update {
             it.copy(quiz = null)
@@ -688,17 +790,24 @@ class NewDecisionViewModel(
                 }
 
                 question is TextInputQuizQuestion && answer is QuizAnswer.TextInput -> {
-                    question.criteria.forEach { criterion ->
-                        val rules = criterion.impactRules
-                        val positiveMatches = rules.positiveSignals.count {
-                            answer.value.contains(it, ignoreCase = true)
+                    val evaluations = _quizTextEvaluations.value[question.id]
+                    if (evaluations != null) {
+                        evaluations.forEach { evaluation ->
+                            addDelta(evaluation.criterionId, evaluation.delta)
                         }
-                        val negativeMatches = rules.negativeSignals.count {
-                            answer.value.contains(it, ignoreCase = true)
+                    } else {
+                        question.criteria.forEach { criterion ->
+                            val rules = criterion.impactRules
+                            val positiveMatches = rules.positiveSignals.count {
+                                answer.value.contains(it, ignoreCase = true)
+                            }
+                            val negativeMatches = rules.negativeSignals.count {
+                                answer.value.contains(it, ignoreCase = true)
+                            }
+                            val delta = (positiveMatches - negativeMatches)
+                                .coerceIn(rules.allowedDelta.min, rules.allowedDelta.max)
+                            addDelta(criterion.criterionId, delta)
                         }
-                        val delta = (positiveMatches - negativeMatches)
-                            .coerceIn(rules.allowedDelta.min, rules.allowedDelta.max)
-                        addDelta(criterion.criterionId, delta)
                     }
                 }
             }
@@ -707,6 +816,32 @@ class NewDecisionViewModel(
         return quiz.criteria.map { criterion ->
             criterion.copy(initialWeight = (weights[criterion.id] ?: criterion.initialWeight).coerceIn(1, 10))
         }.also { _calculatedQuizCriteria.value = it }
+    }
+
+    fun applyQuizCriteriaToDraft(criteria: List<QuizCriterion>) {
+        val quizCriteria = criteria.map { criterion ->
+            criterion.copy(
+                name = criterion.name.trim(),
+                initialWeight = criterion.initialWeight.coerceIn(1, 10)
+            )
+        }
+
+        _calculatedQuizCriteria.value = quizCriteria
+        _draft.update { currentDraft ->
+            val quizResponse = currentDraft.quiz
+
+            currentDraft.copy(
+                criteria = quizCriteria.map { criterion ->
+                    Criterion(
+                        name = criterion.name,
+                        importance = criterion.initialWeight
+                    )
+                },
+                quiz = quizResponse?.copy(
+                    result = quizResponse.result.copy(criteria = quizCriteria)
+                )
+            )
+        }
     }
 
     fun updateQuizCriterionImportance(criterionId: String, importance: Int) {

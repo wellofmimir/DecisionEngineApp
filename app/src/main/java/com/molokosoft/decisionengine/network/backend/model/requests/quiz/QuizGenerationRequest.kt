@@ -12,9 +12,3 @@ data class QuizDecisionRequest(
     val id: String,
     val title: String
 )
-
-@Serializable
-data class QuizOptionRequest(
-    val id: String,
-    val name: String
-)

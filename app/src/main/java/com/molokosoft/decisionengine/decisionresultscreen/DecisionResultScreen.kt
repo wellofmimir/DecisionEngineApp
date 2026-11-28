@@ -1,5 +1,6 @@
 package com.molokosoft.decisionengine.decisionresultscreen
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.remember
@@ -15,8 +16,11 @@ import com.molokosoft.decisionengine.decisionresultscreen.screens.ScoreBreakdown
 import com.molokosoft.decisionengine.repositories.model.OptionAnalysis
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.DecisionAnalysisResult
 import com.molokosoft.decisionengine.decisionresultscreen.screens.OptionComparisonScreen
+import com.molokosoft.decisionengine.commonuielements.screens.WaitingScreenWithRotatingLogo
+import kotlinx.coroutines.delay
 
 sealed class DecisionResultScreen {
+    data object CalculatingRecommendation : DecisionResultScreen()
     data object RecommendedDecision : DecisionResultScreen()
     data object ScoreBreakdown : DecisionResultScreen()
 
@@ -29,6 +33,7 @@ sealed class DecisionResultScreen {
 
 fun DecisionResultScreen.next(): DecisionResultScreen =
     when (this) {
+        CalculatingRecommendation -> RecommendedDecision
         RecommendedDecision -> ScoreBreakdown
         ScoreBreakdown -> OptionComparison
         OptionComparison -> ReversibilityAnalysis
@@ -44,10 +49,26 @@ fun DecisionResultScreen(
     onContinueClicked: () -> Unit
 ){
     var currentScreen by remember {
-        mutableStateOf<DecisionResultScreen>(RecommendedDecision)
+        mutableStateOf<DecisionResultScreen>(CalculatingRecommendation)
+    }
+
+    LaunchedEffect(currentScreen) {
+        if (currentScreen == CalculatingRecommendation) {
+            delay(5000)
+            currentScreen = RecommendedDecision
+        }
     }
 
     when (currentScreen) {
+        CalculatingRecommendation -> WaitingScreenWithRotatingLogo(
+            modifier = modifier,
+            messageDurationMs = 2500,
+            texts = listOf(
+                "Weighing your priorities against each option...",
+                "Calculating which choice best fits your decision..."
+            )
+        )
+
         RecommendedDecision -> RecommendedChoiceScreen(
             modifier = modifier,
             optionAnalyses = optionAnalyses,

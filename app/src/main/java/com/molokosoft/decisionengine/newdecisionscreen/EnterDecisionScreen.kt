@@ -20,8 +20,6 @@ import com.molokosoft.decisionengine.billing.model.SubscriptionProduct
 import com.molokosoft.decisionengine.commonclasses.ProductTypes
 
 import com.molokosoft.decisionengine.newdecisionscreen.dialogs.EnterOptionDialog
-import com.molokosoft.decisionengine.newdecisionscreen.dialogs.EnterCriterionDialog
-import com.molokosoft.decisionengine.newdecisionscreen.screens.EnterComparisonCriteriaScreen
 import com.molokosoft.decisionengine.newdecisionscreen.screens.EnterDecisionNameScreen
 import com.molokosoft.decisionengine.newdecisionscreen.screens.EnterDecisionOptionsScreen
 import com.molokosoft.decisionengine.newdecisionscreen.screens.ChooseCommonDecisionScreen
@@ -30,8 +28,6 @@ import com.molokosoft.decisionengine.newdecisionscreen.screens.ExplainCommonDeci
 import com.molokosoft.decisionengine.newdecisionscreen.screens.RateComparisonCriteriaScreen
 import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.NewDecisionViewModel
 import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.QuizAnswer
-import com.molokosoft.decisionengine.newdecisionscreen.screens.ChooseComparisonCriteriaScreen
-import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.model.Criterion
 import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.model.Option
 import com.molokosoft.decisionengine.commonuielements.dialogs.ErrorDialog
 import com.molokosoft.decisionengine.commonuielements.screens.WaitingScreen
@@ -62,8 +58,6 @@ sealed class DecisionScreen {
     data object ExplainCommonDecision : DecisionScreen()
     data object EnterDecisionName : DecisionScreen()
     data object EnterDecisionOptions : DecisionScreen()
-    data object EnterDecisionCriteria : DecisionScreen()
-    data object ChooseDecisionCriteria : DecisionScreen()
     data object RateComparisonCriteria : DecisionScreen()
 
     data object QuizGeneratingScreen : DecisionScreen()
@@ -95,14 +89,12 @@ fun DecisionScreen.next(yesOrNoDecision: Boolean = false): DecisionScreen =
         DecisionScreen.ExplainCommonDecision -> DecisionScreen.EnterDecisionOptions
         DecisionScreen.EnterDecisionName -> {
             if (yesOrNoDecision)
-                DecisionScreen.ChooseDecisionCriteria
+                DecisionScreen.RateComparisonCriteria
             else
                 DecisionScreen.EnterDecisionOptions
         }
 
         DecisionScreen.EnterDecisionOptions -> DecisionScreen.QuizGeneratingScreen
-        DecisionScreen.ChooseDecisionCriteria -> DecisionScreen.EnterDecisionCriteria
-        DecisionScreen.EnterDecisionCriteria -> DecisionScreen.RateComparisonCriteria
         DecisionScreen.RateComparisonCriteria -> DecisionScreen.EnterDecisionName
         DecisionScreen.NotAllowedScreen -> DecisionScreen.EnterDecisionName
         DecisionScreen.ForbiddenInputScreen -> DecisionScreen.EnterDecisionName
@@ -112,7 +104,7 @@ fun DecisionScreen.next(yesOrNoDecision: Boolean = false): DecisionScreen =
 
         DecisionScreen.MultipleChoiceScreen -> DecisionScreen.MultipleChoiceScreen
         DecisionScreen.QuizGeneratingScreen -> DecisionScreen.QuizGeneratingScreen
-        DecisionScreen.QuizEvaluationScreen -> DecisionScreen.ChooseDecisionCriteria
+        DecisionScreen.QuizEvaluationScreen -> DecisionScreen.RateComparisonCriteria
         DecisionScreen.TextAnswerScreen -> DecisionScreen.EnterDecisionName
         DecisionScreen.YesNoScreen -> DecisionScreen.YesNoScreen
         DecisionScreen.ArrangeScreen -> DecisionScreen.ArrangeScreen
@@ -132,10 +124,10 @@ fun DecisionScreen.previous(yesOrNoDecision: Boolean = false): DecisionScreen =
         DecisionScreen.EnterDecisionOptions -> DecisionScreen.EnterDecisionName
         DecisionScreen.ChooseCommonDecision -> DecisionScreen.ChooseCommonDecision
         DecisionScreen.ExplainCommonDecision -> DecisionScreen.ChooseCommonDecision
-        DecisionScreen.EnterDecisionCriteria -> DecisionScreen.ChooseDecisionCriteria
-        DecisionScreen.RateComparisonCriteria -> DecisionScreen.EnterDecisionName
+        DecisionScreen.RateComparisonCriteria ->
+            if (yesOrNoDecision) DecisionScreen.EnterDecisionName
+            else DecisionScreen.QuizGeneratingScreen
         DecisionScreen.EnterDecisionName -> DecisionScreen.EnterDecisionName
-        DecisionScreen.ChooseDecisionCriteria -> DecisionScreen.EnterDecisionName
         DecisionScreen.NotAllowedScreen -> DecisionScreen.EnterDecisionName
         DecisionScreen.ForbiddenInputScreen -> DecisionScreen.EnterDecisionName
         DecisionScreen.NoMoreUsagesScreen -> DecisionScreen.EnterDecisionName
@@ -165,7 +157,6 @@ fun EnterDecisionScreen(
     val showWaitingForAnalysisScreen by newDecisionViewModel.showWaitingForAnalysisScreen.collectAsStateWithLifecycle()
     val decisionInfoDialogSeen by newDecisionViewModel.decisionInfoDialogSeen.collectAsStateWithLifecycle()
     val optionInfoDialogSeen by newDecisionViewModel.optionInfoDialogSeen.collectAsStateWithLifecycle()
-    val importanceInfoDialogSeen by newDecisionViewModel.importanceInfoDialogSeen.collectAsStateWithLifecycle()
     val ratingInfoDialogSeen by newDecisionViewModel.ratingInfoDialogSeen.collectAsStateWithLifecycle()
     val quizGenerationState by newDecisionViewModel.quizGenerationState.collectAsStateWithLifecycle()
     val quizEvaluationData by newDecisionViewModel.quizEvaluationData.collectAsStateWithLifecycle()
@@ -190,7 +181,6 @@ fun EnterDecisionScreen(
 
     var enterOptionDialogOpen by remember { mutableStateOf(false) }
     var selectedCommonDecision by remember { mutableStateOf<CommonDecision?>(null) }
-    var enterCriterionDialogOpen by remember { mutableStateOf(false) }
     var errorMessageDialogOpen by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("" to "") }
 
@@ -233,8 +223,6 @@ fun EnterDecisionScreen(
             }
         }
 
-    val criteriaNames by newDecisionViewModel.criteriaNames.collectAsState()
-
     val yesOrNoDecision =
         draft.yesOrNoDecision
 
@@ -268,7 +256,10 @@ fun EnterDecisionScreen(
                         newDecisionViewModel.setDecisionType(false)
                         currentScreen = DecisionScreen.EnterDecisionOptions
                         scope.launch {
-                            newDecisionViewModel.generateQuiz(decision.title)
+                            newDecisionViewModel.generateQuiz(
+                                decisionTitle = decision.title,
+                                category = decision.category.name.lowercase().replaceFirstChar { it.uppercase() }
+                            )
                         }
                     },
                     onBackClicked = {
@@ -288,6 +279,14 @@ fun EnterDecisionScreen(
                     "Matching questions to your situation...",
                     "Looking for questions about what matters to you...",
                     "Putting together a quiz just for you..."
+                )
+            )
+
+            QuizGenerationState.EvaluatingTextAnswer -> WaitingScreenWithRotatingLogo(
+                modifier = modifier.fillMaxHeight(),
+                texts = listOf(
+                    "Looking for the priorities in your answer...",
+                    "Updating your decision profile..."
                 )
             )
 
@@ -383,15 +382,8 @@ fun EnterDecisionScreen(
             personalityDescription = quizEvaluationData.personalityDescription,
             onImportanceChanged = newDecisionViewModel::updateQuizCriterionImportance,
             onContinue = { criteria ->
-                criteria.forEach { criterion ->
-                    newDecisionViewModel.setCriteria(
-                        Criterion(
-                            name = criterion.name.trim(),
-                            importance = criterion.initialWeight.coerceIn(1, 10)
-                        )
-                    )
-                }
-                currentScreen = DecisionScreen.ChooseDecisionCriteria
+                newDecisionViewModel.applyQuizCriteriaToDraft(criteria)
+                currentScreen = DecisionScreen.RateComparisonCriteria
             },
             onBackClicked = {
                 newDecisionViewModel.returnToQuizStartScreen()
@@ -527,30 +519,6 @@ fun EnterDecisionScreen(
             showOptionInfoDialog = !optionInfoDialogSeen
         )
 
-        DecisionScreen.EnterDecisionCriteria -> EnterComparisonCriteriaScreen(
-            modifier = modifier
-                .fillMaxHeight(),
-            criteria = criteriaNames,
-            onEnterCriteriaClicked = {
-                enterCriterionDialogOpen = true
-            },
-            onDeleteCriteria = {
-                newDecisionViewModel.deleteCriterion(it)
-            },
-            onBackClicked = {
-                currentScreen = currentScreen.previous(yesOrNoDecision)
-            },
-            onNextClicked = {
-                if (criteriaNames.isEmpty()) {
-                    errorMessage = "A bit more please..." to "Please enter at least one comparison criterion."
-                    errorMessageDialogOpen = true
-                    return@EnterComparisonCriteriaScreen
-                }
-
-                currentScreen = currentScreen.next()
-            }
-        )
-
         DecisionScreen.RateComparisonCriteria -> {
             if (nextOptionName == null) {
                 LaunchedEffect(Unit) {
@@ -575,15 +543,18 @@ fun EnterDecisionScreen(
                     newDecisionViewModel.setRatingInfoDialogSeen()
                 },
                 option = nextOptionName,
-                criterionAndDescription = draft.criteriaSuggestions
-                    .filter {
-                        it.name in criteriaNames
-                    }
-                    .map {
-                        it.name to it.description
+                criterionAndDescription = draft.criteria.map { criterion ->
+                    val quizDescription = draft.quiz?.result?.criteria
+                        ?.firstOrNull { it.name == criterion.name }
+                        ?.description
+                    val suggestionDescription = draft.criteriaSuggestions
+                        .firstOrNull { it.name == criterion.name }
+                        ?.description
+
+                    criterion.name to (quizDescription ?: suggestionDescription.orEmpty())
                     },
                 onBackClicked = {
-                    currentScreen = DecisionScreen.ChooseDecisionCriteria
+                    currentScreen = currentScreen.previous(yesOrNoDecision)
                 },
                 onNextClicked = { list ->
                     val listOfCriteria = list.map { (name, rating) ->
@@ -600,36 +571,6 @@ fun EnterDecisionScreen(
                         optionName = nextOptionName,
                         criteria = listOfCriteria
                     )
-                }
-            )
-        }
-
-        DecisionScreen.ChooseDecisionCriteria -> {
-            ChooseComparisonCriteriaScreen(
-                modifier = modifier
-                    .fillMaxHeight(),
-                alreadySelectedCriteria = criteriaNames,
-                criterionAndDescription = draft.criteriaSuggestions.map {
-                    it.name to it.description
-                },
-                showImportanceInfoDialog = !importanceInfoDialogSeen,
-                onImportanceDialogClicked = {
-                    newDecisionViewModel.setImportanceInfoDialogSeen()
-                },
-                onCriterionClicked = { name, importance ->
-                    newDecisionViewModel.setCriteria(Criterion(name, importance))
-                },
-                onCriterionDeleted = { name ->
-                    newDecisionViewModel.deleteCriterion(name)
-                },
-                onBackClicked = {
-                    Log.d("DecisionEngine", "resetDraft() in onBackClicked() in ChooseComparisonCriteriaScreen")
-
-                    newDecisionViewModel.resetDraft()
-                    currentScreen = currentScreen.previous()
-                },
-                onNextClicked = {
-                    currentScreen = currentScreen.next()
                 }
             )
         }
@@ -718,22 +659,6 @@ fun EnterDecisionScreen(
             },
             onDismissRequest = {
                 enterOptionDialogOpen = false
-            }
-        )
-    else if (enterCriterionDialogOpen)
-        EnterCriterionDialog(
-            onCriterionEntered = { name, importance ->
-                if (name.isBlank()) {
-                    errorMessage = "A bit more please..." to "Please enter an criterion name."
-                    errorMessageDialogOpen = true
-                    return@EnterCriterionDialog
-                }
-
-                newDecisionViewModel.setCriteria(Criterion(name = name, importance = importance))
-                enterCriterionDialogOpen = false
-            },
-            onDismissRequest = {
-                enterCriterionDialogOpen = false
             }
         )
     else if (errorMessageDialogOpen)

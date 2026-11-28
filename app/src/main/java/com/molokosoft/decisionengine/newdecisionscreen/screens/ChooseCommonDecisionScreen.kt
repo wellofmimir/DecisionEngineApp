@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.GenericShape
@@ -40,6 +41,8 @@ import com.molokosoft.decisionengine.commonclasses.DecisionCategory
 import com.molokosoft.decisionengine.commonuielements.getColorToLogo
 import com.molokosoft.decisionengine.commonuielements.getLogo
 import com.molokosoft.decisionengine.theme.LocalAppTypography
+import kotlin.math.cos
+import kotlin.math.sin
 
 data class CommonDecision(
     val label: String,
@@ -56,17 +59,6 @@ fun ChooseCommonDecisionScreen(
     modifier: Modifier = Modifier
 ) {
     val typography = LocalAppTypography.current
-    val hexagonShape = remember {
-        GenericShape { size, _ ->
-            moveTo(size.width * 0.25f, 0f)
-            lineTo(size.width * 0.75f, 0f)
-            lineTo(size.width, size.height * 0.5f)
-            lineTo(size.width * 0.75f, size.height)
-            lineTo(size.width * 0.25f, size.height)
-            lineTo(0f, size.height * 0.5f)
-            close()
-        }
-    }
 
     val choices = listOf(
         CommonDecision(
@@ -151,19 +143,21 @@ fun ChooseCommonDecisionScreen(
 
             CommonDecisionRow(
                 choices = choices.take(2),
-                hexagonShape = hexagonShape,
-                trailingEmptySlots = 1,
+                rowIndex = 0,
+                leadingEmptySlots = 0.5f,
+                trailingEmptySlots = 0.5f,
                 onDecisionSelected = onDecisionSelected
             )
             CommonDecisionRow(
                 choices = choices.drop(2).take(3),
-                hexagonShape = hexagonShape,
+                rowIndex = 1,
                 onDecisionSelected = onDecisionSelected
             )
             CommonDecisionRow(
                 choices = choices.drop(5),
-                hexagonShape = hexagonShape,
-                leadingEmptySlots = 1,
+                rowIndex = 2,
+                leadingEmptySlots = 0.5f,
+                trailingEmptySlots = 0.5f,
                 onDecisionSelected = onDecisionSelected
             )
         }
@@ -183,36 +177,72 @@ fun ChooseCommonDecisionScreen(
 
 }
 
+private fun createGearShape(rotationDegrees: Float): Shape =
+    GenericShape { size, _ ->
+        val teeth = 7
+        val pitch = (2f * Math.PI.toFloat()) / teeth
+        val rotation = rotationDegrees * Math.PI.toFloat() / 180f
+        val centerX = size.width / 2f
+        val centerY = size.height / 2f
+        val rootRadius = size.minDimension * 0.4f
+        val outerRadius = size.minDimension * 0.5f
+        val toothProfile = listOf(
+            -0.5f to rootRadius,
+            -0.34f to rootRadius,
+            -0.25f to outerRadius,
+            0.25f to outerRadius,
+            0.34f to rootRadius,
+            0.5f to rootRadius
+        )
+        var isFirstPoint = true
+
+        repeat(teeth) { tooth ->
+            toothProfile.forEach { (angleOffset, radius) ->
+                val angle = tooth * pitch + angleOffset * pitch + rotation
+                val x = centerX + cos(angle) * radius
+                val y = centerY + sin(angle) * radius
+                if (isFirstPoint) {
+                    moveTo(x, y)
+                    isFirstPoint = false
+                } else {
+                    lineTo(x, y)
+                }
+            }
+        }
+        close()
+    }
+
 @Composable
 private fun CommonDecisionRow(
     choices: List<CommonDecision>,
-    hexagonShape: Shape,
-    leadingEmptySlots: Int = 0,
-    trailingEmptySlots: Int = 0,
+    rowIndex: Int,
+    leadingEmptySlots: Float = 0f,
+    trailingEmptySlots: Float = 0f,
     onDecisionSelected: (CommonDecision) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .offset(y = (-16 * rowIndex).dp)
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center
     ) {
         if (leadingEmptySlots > 0) {
-            Spacer(modifier = Modifier.weight(leadingEmptySlots.toFloat()))
+            Spacer(modifier = Modifier.weight(leadingEmptySlots))
         }
         choices.forEach { choice ->
             CommonDecisionTile(
                 choice = choice,
-                shape = hexagonShape,
+                rotationDegrees = -90f,
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 1.dp)
-                    .aspectRatio(1.1f),
+                    .aspectRatio(1f),
                 onClick = { onDecisionSelected(choice) }
             )
         }
         if (trailingEmptySlots > 0) {
-            Spacer(modifier = Modifier.weight(trailingEmptySlots.toFloat()))
+            Spacer(modifier = Modifier.weight(trailingEmptySlots))
         }
     }
 }
@@ -220,11 +250,12 @@ private fun CommonDecisionRow(
 @Composable
 private fun CommonDecisionTile(
     choice: CommonDecision,
-    shape: Shape,
+    rotationDegrees: Float,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val typography = LocalAppTypography.current
+    val shape = remember(rotationDegrees) { createGearShape(rotationDegrees) }
     val categoryColor = getColorToLogo(choice.category)
     val contentColor = if (categoryColor.luminance() > 0.45f) Color.Black else Color.White
 

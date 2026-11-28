@@ -9,12 +9,12 @@ import com.molokosoft.decisionengine.network.backend.model.dto.decision.Decision
 import com.molokosoft.decisionengine.network.backend.model.requests.decision.DecisionAnalysisRequest
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.DecisionCriterion
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.CriterionSuggestion
-import com.molokosoft.decisionengine.network.backend.model.dto.decision.SafetyClassification
+import com.molokosoft.decisionengine.network.backend.model.dto.security.SafetyClassification
 
 import android.util.Log
-import com.molokosoft.decisionengine.network.backend.model.dto.security.dto.PromptReconnaissanceResult
-import com.molokosoft.decisionengine.network.backend.model.dto.security.requests.PromptReconnaissanceRequest
-import com.molokosoft.decisionengine.network.backend.model.requests.decision.SafetyClassificationRequest
+import com.molokosoft.decisionengine.network.backend.model.dto.security.PromptReconnaissanceResult
+import com.molokosoft.decisionengine.network.backend.model.requests.security.PromptReconnaissanceRequest
+import com.molokosoft.decisionengine.network.backend.model.requests.security.SafetyClassificationRequest
 import com.molokosoft.decisionengine.network.backend.model.requests.quiz.QuizDecisionRequest
 import com.molokosoft.decisionengine.network.backend.model.requests.quiz.QuizGenerationRequest
 import com.molokosoft.decisionengine.network.backend.model.responses.quiz.QuizResponse

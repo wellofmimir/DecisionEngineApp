@@ -175,6 +175,7 @@ fun ArrangeScreen(
 
         LazyColumn(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -286,11 +287,6 @@ fun ArrangeScreen(
                 )
             }
         }
-
-        Spacer(
-            modifier = Modifier
-                .weight(1f)
-        )
 
         Spacer(
             modifier = Modifier

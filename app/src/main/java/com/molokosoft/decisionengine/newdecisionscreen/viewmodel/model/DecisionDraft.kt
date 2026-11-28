@@ -3,8 +3,8 @@ package com.molokosoft.decisionengine.newdecisionscreen.viewmodel.model
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.DecisionAnalysisResult
 import com.molokosoft.decisionengine.repositories.model.OptionAnalysis
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.CriterionSuggestion
-import com.molokosoft.decisionengine.network.backend.model.dto.decision.SafetyClassification
-import com.molokosoft.decisionengine.network.backend.model.dto.security.dto.PromptReconnaissanceResult
+import com.molokosoft.decisionengine.network.backend.model.dto.security.SafetyClassification
+import com.molokosoft.decisionengine.network.backend.model.dto.security.PromptReconnaissanceResult
 import com.molokosoft.decisionengine.network.backend.model.responses.quiz.QuizResponse
 
 fun DecisionDraft.decisionAnalysisResultFailed(): Boolean {

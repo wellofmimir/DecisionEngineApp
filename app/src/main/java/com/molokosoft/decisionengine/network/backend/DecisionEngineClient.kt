@@ -14,20 +14,22 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.serialization.encodeToString
 import android.util.Log
-import com.molokosoft.decisionengine.network.backend.model.dto.security.requests.PromptReconnaissanceRequest
-import com.molokosoft.decisionengine.network.backend.model.dto.security.responses.PromptReconnaissanceResponse
+import com.molokosoft.decisionengine.network.backend.model.requests.security.PromptReconnaissanceRequest
+import com.molokosoft.decisionengine.network.backend.model.responses.security.PromptReconnaissanceResponse
 import com.molokosoft.decisionengine.network.backend.model.requests.billing.VerifyPurchaseRequest
-import com.molokosoft.decisionengine.network.backend.model.requests.decision.SafetyClassificationRequest
+import com.molokosoft.decisionengine.network.backend.model.requests.security.SafetyClassificationRequest
 import com.molokosoft.decisionengine.network.backend.model.responses.ApiResponse
 import com.molokosoft.decisionengine.network.backend.model.responses.billing.AccessStatusResponse
 import com.molokosoft.decisionengine.network.backend.model.responses.billing.VerifyPurchaseResponse
 import com.molokosoft.decisionengine.network.backend.model.responses.dailyarticle.DailyArticleResponse
 import com.molokosoft.decisionengine.network.backend.model.responses.decision.CriteriaSuggestionResponse
-import com.molokosoft.decisionengine.network.backend.model.responses.decision.SafetyClassificationResponse
+import com.molokosoft.decisionengine.network.backend.model.responses.security.SafetyClassificationResponse
 import com.molokosoft.decisionengine.network.backend.model.responses.health.HealthResponse
 import com.molokosoft.decisionengine.network.backend.model.responses.quote.QuoteResponse
 import com.molokosoft.decisionengine.network.backend.model.requests.quiz.QuizGenerationRequest
+import com.molokosoft.decisionengine.network.backend.model.requests.quiz.QuizTextEvaluationRequest
 import com.molokosoft.decisionengine.network.backend.model.responses.quiz.QuizResponse
+import com.molokosoft.decisionengine.network.backend.model.responses.quiz.QuizTextEvaluationResponse
 import okio.IOException
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -586,6 +588,51 @@ class DecisionEngineClient(
                 throw e
             } catch (e: Exception) {
                 Log.e("DecisionEngine", "Could not generate quiz", e)
+                null
+            }
+        }
+
+    suspend fun evaluateQuizText(quizTextEvaluationRequest: QuizTextEvaluationRequest): QuizTextEvaluationResponse? =
+        withContext(Dispatchers.IO) {
+            val mediaType =
+                "application/json; charset=utf-8".toMediaType()
+
+            val requestBody =
+                Json.encodeToString(quizTextEvaluationRequest)
+                    .toRequestBody(mediaType)
+
+            val request =
+                Request.Builder()
+                    .addHeader("X-Installation-ID", installationId)
+                    .addHeader("Authorization", "Bearer $apiKey")
+                    .post(requestBody)
+                    .url("$baseUrl/api/v1/quiz/textevaluation")
+                    .build()
+
+            try {
+                quizClient.newCall(request).execute().use { response ->
+                    val responseBody = response.body?.string().orEmpty()
+
+                    if (!response.isSuccessful) {
+                        Log.e(
+                            "DecisionEngine",
+                            "Quiz text evaluation failed: HTTP ${response.code} ${response.message}"
+                        )
+                        return@withContext null
+                    }
+
+                    val json = Json {
+                        ignoreUnknownKeys = true
+                    }
+                    val apiResponse =
+                        json.decodeFromString<ApiResponse<QuizTextEvaluationResponse>>(responseBody)
+
+                    apiResponse.data
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("DecisionEngine", "Could not evaluate quiz text", e)
                 null
             }
         }

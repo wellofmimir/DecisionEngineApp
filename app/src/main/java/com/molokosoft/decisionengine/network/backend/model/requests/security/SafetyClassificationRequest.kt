@@ -1,4 +1,4 @@
-package com.molokosoft.decisionengine.network.backend.model.requests.decision
+package com.molokosoft.decisionengine.network.backend.model.requests.security
 
 import kotlinx.serialization.Serializable
 

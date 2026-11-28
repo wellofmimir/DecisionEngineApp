@@ -38,7 +38,8 @@ private const val MESSAGE_DURATION_MS = 3500
 @Composable
 fun WaitingScreenWithRotatingLogo(
     texts: List<String>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    messageDurationMs: Int = MESSAGE_DURATION_MS
 ) {
     require(texts.isNotEmpty()) {
         "WaitingScreenWithRotatingLogo requires at least one message."
@@ -67,7 +68,7 @@ fun WaitingScreenWithRotatingLogo(
         targetValue = texts.size.toFloat(),
         animationSpec = infiniteRepeatable(
             animation = tween(
-                durationMillis = texts.size * MESSAGE_DURATION_MS,
+                durationMillis = texts.size * messageDurationMs,
                 easing = LinearEasing
             ),
             repeatMode = RepeatMode.Restart
