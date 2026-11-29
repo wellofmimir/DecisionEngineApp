@@ -6,6 +6,7 @@ import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.model.*
 import kotlin.coroutines.cancellation.CancellationException
 
 import com.molokosoft.decisionengine.repositories.FactorAnalysisRepository
+import com.molokosoft.decisionengine.repositories.BackendRepository
 import com.molokosoft.decisionengine.repositories.UserDataRepository
 
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,11 +73,21 @@ sealed interface QuizAnswer {
 
 class NewDecisionViewModel(
     private val factorAnalysisRepository: FactorAnalysisRepository,
+    private val backendRepository: BackendRepository,
     private val userDataRepository: UserDataRepository,
     private val decisionRepository: DecisionRepository,
     private val billingManager: BillingManager,
     private val decisionEngineClient: DecisionEngineClient
 ) : ViewModel() {
+
+    private val _backendAvailable = MutableStateFlow(true)
+    val backendAvailable = _backendAvailable.asStateFlow()
+
+    suspend fun checkBackendAvailability(): Boolean {
+        val isAvailable = backendRepository.checkAvailability()
+        _backendAvailable.value = isAvailable
+        return isAvailable
+    }
 
     private val _draft =
         MutableStateFlow(DecisionDraft())
@@ -262,14 +273,14 @@ class NewDecisionViewModel(
         if (question is TextInputQuizQuestion && answer is QuizAnswer.TextInput) {
             _isEvaluatingTextAnswer.value = true
             viewModelScope.launch {
+                var availabilityCheckPassed = false
                 try {
-                    val response = decisionEngineClient.evaluateQuizText(
-                        question.toTextEvaluationRequest(quiz, answer.value)
-                    )
-                    if (response != null &&
-                        _quizQuestionIndex.value == currentIndex &&
-                        _draft.value.quiz?.result?.quizId == quiz.quizId
-                    ) {
+                    availabilityCheckPassed = checkBackendAvailability()
+                    if (!availabilityCheckPassed) return@launch
+
+                    val response = decisionEngineClient.evaluateQuizText(question.toTextEvaluationRequest(quiz, answer.value))
+
+                    if (response != null && _quizQuestionIndex.value == currentIndex && _draft.value.quiz?.result?.quizId == quiz.quizId) {
                         _quizTextEvaluations.update {
                             it + (question.id to response.evaluations.evaluations)
                         }
@@ -279,11 +290,13 @@ class NewDecisionViewModel(
                 } catch (e: Exception) {
                     Log.e("Quiz", "Could not evaluate text answer", e)
                 } finally {
-                    if (_quizQuestionIndex.value == currentIndex &&
+                    if (availabilityCheckPassed &&
+                        _quizQuestionIndex.value == currentIndex &&
                         _draft.value.quiz?.result?.quizId == quiz.quizId
                     ) {
                         moveToNextQuizQuestion(currentIndex, quiz)
                     }
+
                     _isEvaluatingTextAnswer.value = false
                 }
             }
@@ -360,7 +373,7 @@ class NewDecisionViewModel(
                 reconnaissanceDeferred.await()
 
             if (safetyResult == null || reconnaissanceResult == null)
-                return@coroutineScope true
+                return@coroutineScope false
 
             if (safetyResult.classification == "NOT_ALLOWED")
                 return@coroutineScope true
@@ -483,10 +496,6 @@ class NewDecisionViewModel(
         deleteOption("Default")
     }
     fun setOption(option: Option) {
-//        viewModelScope.launch {
-//            isInputHarmfulOrAPrompt(option.name)
-//        }
-
         _draft.update {
             it.copy(
                 options =
@@ -701,25 +710,9 @@ class NewDecisionViewModel(
         return result
     }
 
-    suspend fun getCriteriaSuggestions(title: String) {
-        val result =
-            factorAnalysisRepository.getCriteriaSuggestions(title)
-
-        _draft.update {
-            it.copy(
-                criteriaSuggestions = result,
-                criteria = if (it.yesOrNoDecision && it.criteria.isEmpty()) {
-                    result.map { suggestion ->
-                        Criterion(name = suggestion.name, importance = 5)
-                    }
-                } else {
-                    it.criteria
-                }
-            )
-        }
-    }
-
     suspend fun generateQuiz(decisionTitle: String, category: String = "Other") {
+        if (!checkBackendAvailability()) return
+
         _quizQuestionIndex.value = null
         _quizAnswers.value = emptyMap()
         _quizTextEvaluations.value = emptyMap()
@@ -982,7 +975,6 @@ class NewDecisionViewModel(
         onError: () -> Unit
     ) {
         billingManager.clearListener()
-
         billingManager.setListener(object : BillingManager.Listener {
 
             override fun onPurchaseCompleted(purchase: Purchase) {

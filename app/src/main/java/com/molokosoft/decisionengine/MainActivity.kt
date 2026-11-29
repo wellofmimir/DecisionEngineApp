@@ -38,9 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.molokosoft.decisionengine.commonuielements.screens.ConnectionErrorScreen
 import com.molokosoft.decisionengine.commonuielements.dialogs.ErrorDialog
+import com.molokosoft.decisionengine.commonuielements.screens.WaitingScreenWithRotatingLogo
 import com.molokosoft.decisionengine.homescreen.dialogs.EnterRestoreKeyDialog
 import java.util.UUID
 import com.molokosoft.decisionengine.homescreen.viewmodel.HomeScreenViewModel
@@ -49,6 +51,8 @@ import com.molokosoft.decisionengine.repositories.BackendRepository
 import com.molokosoft.decisionengine.repositories.QuoteRepository
 import com.molokosoft.decisionengine.settingsscreen.viewmodel.SettingsScreenViewModel
 import com.molokosoft.decisionengine.welcomescreen.SplashScreen
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -60,22 +64,10 @@ sealed class AppState {
     data object Onboarding : AppState()
     data object Paywall : AppState()
     data object MainApp : AppState()
-
     data object Splash : AppState()
-
     data object ConnectionError: AppState()
+    data object Waiting : AppState()
 }
-
-fun AppState.next(): AppState =
-    when (this) {
-        Loading -> Splash
-        Splash -> Welcome
-        Welcome -> Onboarding
-        Onboarding -> Paywall
-        Paywall -> MainApp
-        MainApp -> MainApp
-        ConnectionError -> Splash
-    }
 
 class MainActivity : ComponentActivity() {
 
@@ -139,6 +131,7 @@ class MainActivity : ComponentActivity() {
 
                         return NewDecisionViewModel(
                             factorAnalysisRepository = FactorAnalysisRepository(decisionEngineClient),
+                            backendRepository = backendRepository,
                             userDataRepository = userDataRepository,
                             decisionRepository = decisionRepository,
                             billingManager = BillingManager(applicationContext),
@@ -189,9 +182,7 @@ class MainActivity : ComponentActivity() {
                 }
             )
 
-            val manager =
-                getSystemService(NotificationManager::class.java)
-
+            val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel("motivationalQuote", "motivationalQuote", NotificationManager.IMPORTANCE_HIGH))
 
             val showQuote by showMotivationalQuote.collectAsState()
@@ -202,6 +193,36 @@ class MainActivity : ComponentActivity() {
             var hasError by remember { mutableStateOf(false) }
             var showEnterRestoreKeyDialog by remember { mutableStateOf(false) }
             var errorMessage by remember { mutableStateOf("" to "") }
+            var connectionErrorReturnState by remember { mutableStateOf<AppState>(Welcome) }
+            var isCheckingBackend by remember { mutableStateOf(false) }
+            val backendAvailable by newDecisionViewModel.backendAvailable.collectAsStateWithLifecycle()
+
+            LaunchedEffect(isCheckingBackend) {
+                if (isCheckingBackend) {
+                    appState = Waiting
+
+                    val availabilityCheck = async {
+                        newDecisionViewModel.checkBackendAvailability()
+                    }
+
+                    delay(2000)
+
+                    appState = if (availabilityCheck.await()) {
+                        connectionErrorReturnState
+                    } else {
+                        ConnectionError
+                    }
+
+                    isCheckingBackend = false
+                }
+            }
+
+            LaunchedEffect(backendAvailable) {
+                if (!backendAvailable && !isCheckingBackend) {
+                    connectionErrorReturnState = appState
+                    appState = ConnectionError
+                }
+            }
 
             LaunchedEffect(Unit) {
                 newDecisionViewModel.loadProducts()
@@ -213,16 +234,12 @@ class MainActivity : ComponentActivity() {
 
                 newDecisionViewModel.checkAccess(
                     onAccessGranted = {
-                        appState = Splash
                         hasAccess = true
                     },
                     onAccessDenied = {
                         hasAccess = false
-                        appState = Welcome
-                        newDecisionViewModel.startOnboarding()
                     },
                     onReAccess = {
-                        appState = Splash
                         hasAccess = true
                     },
                     onError = {
@@ -232,15 +249,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            LaunchedEffect(appState) {
-                if (appState == Onboarding)
-                    newDecisionViewModel.startOnboarding()
-            }
-
             DecisionEngineTheme {
                 when (appState) {
-                    Loading ->
-                        {}
+                    Loading -> {}
 
                     Splash -> SplashScreen(
                         onDone = {
@@ -253,7 +264,7 @@ class MainActivity : ComponentActivity() {
 
                     Welcome -> WelcomeScreen(
                         onContinueClicked = {
-                            appState = appState.next()
+                            appState = Onboarding
                         }
                     )
 
@@ -289,16 +300,12 @@ class MainActivity : ComponentActivity() {
                     MainApp -> {
                         MainApplication(
                             activity = this,
-                            backendRepository = backendRepository,
                             newDecisionViewModel = newDecisionViewModel,
                             decisionHistoryViewModel = decisionHistoryViewModel,
                             homeScreenViewModel = homeScreenViewModel,
                             settingsScreenViewModel = settingsScreenViewModel,
                             userDataRepository = userDataRepository,
-                            showMotivationalQuote = showQuote,
-                            onBackendNotAvailable = {
-                                appState = ConnectionError
-                            }
+                            showMotivationalQuote = showQuote
                         )
                     }
 
@@ -307,8 +314,19 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxHeight(),
                             onAccepted = {
-                                appState = MainApp
+                                isCheckingBackend = true
                             }
+                        )
+                    }
+
+                    Waiting -> {
+                        WaitingScreenWithRotatingLogo(
+                            modifier = Modifier
+                                .fillMaxHeight(),
+                            messageDurationMs = 1250,
+                            texts = listOf(
+                                "Please Wait..."
+                            )
                         )
                     }
                 }

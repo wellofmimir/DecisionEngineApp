@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +33,6 @@ import com.molokosoft.decisionengine.decisionhistoryscreen.viewmodel.DecisionHis
 import com.molokosoft.decisionengine.homescreen.viewmodel.HomeScreenViewModel
 import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.model.ErrorCodes
 import com.molokosoft.decisionengine.paywall.PaywallScreen
-import com.molokosoft.decisionengine.repositories.BackendRepository
 import com.molokosoft.decisionengine.repositories.UserDataRepository
 import com.molokosoft.decisionengine.settingsscreen.SettingsScreen
 import com.molokosoft.decisionengine.settingsscreen.viewmodel.SettingsScreenViewModel
@@ -44,14 +42,12 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainApplication(
     activity: Activity,
-    backendRepository: BackendRepository,
     newDecisionViewModel: NewDecisionViewModel,
     decisionHistoryViewModel: DecisionHistoryViewModel,
     homeScreenViewModel: HomeScreenViewModel,
     settingsScreenViewModel: SettingsScreenViewModel,
     userDataRepository: UserDataRepository,
     showMotivationalQuote: Boolean = false,
-    onBackendNotAvailable: () -> Unit
 ){
     val decisionDraft by newDecisionViewModel.draft.collectAsState()
     val subscriptionProducts by newDecisionViewModel.subscriptionProducts.collectAsState()
@@ -79,16 +75,6 @@ fun MainApplication(
         NavigationItem.HISTORY -> true
         NavigationItem.SEE_DECISION -> false
         NavigationItem.PAYWALL -> false
-    }
-
-    LaunchedEffect(navigationItem) {
-        if (navigationItem == NavigationItem.NEW_DECISION) {
-            val isAvailable =
-                backendRepository.checkAvailability()
-
-            if (!isAvailable)
-                onBackendNotAvailable()
-        }
     }
 
     Scaffold(
@@ -137,7 +123,7 @@ fun MainApplication(
 
             NavigationItem.NEW_DECISION -> {
                 EnterDecisionScreen(
-                    newDecisionViewModel,
+                    newDecisionViewModel = newDecisionViewModel,
                     productInformation = subscriptionProducts,
                     modifier = Modifier
                         .fillMaxHeight()

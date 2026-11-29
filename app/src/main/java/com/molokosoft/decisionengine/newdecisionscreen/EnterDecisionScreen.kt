@@ -143,6 +143,23 @@ fun EnterDecisionScreen(
     onBackClicked: () -> Unit,
     onContinueClicked: (ErrorCodes, ProductTypes) -> Unit
 ){
+    EnterDecisionScreenContent(
+        newDecisionViewModel = newDecisionViewModel,
+        productInformation = productInformation,
+        modifier = modifier,
+        onBackClicked = onBackClicked,
+        onContinueClicked = onContinueClicked
+    )
+}
+
+@Composable
+private fun EnterDecisionScreenContent(
+    newDecisionViewModel: NewDecisionViewModel,
+    productInformation: List<SubscriptionProduct>,
+    modifier: Modifier = Modifier,
+    onBackClicked: () -> Unit,
+    onContinueClicked: (ErrorCodes, ProductTypes) -> Unit
+){
     val context =
         LocalContext.current
 
@@ -632,7 +649,7 @@ fun EnterDecisionScreen(
         }
 
         DecisionScreen.WaitingForAnalysisScreen -> {
-            WaitingScreen(
+            WaitingScreenWithRotatingLogo(
                 modifier = modifier
                     .fillMaxHeight(),
                 texts = listOf(

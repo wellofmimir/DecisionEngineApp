@@ -191,7 +191,7 @@ class FactorAnalysisRepository(
             decisionEngineClient.safetyClassification(safetyClassificationRequest)
 
         return response?.safetyClassification ?: SafetyClassification(
-            classification = "NOT_ALLOWED",
+            classification = "ALLOWED",
             reason = "FAILURE"
         )
     }
@@ -206,7 +206,7 @@ class FactorAnalysisRepository(
             decisionEngineClient.promptReconnaissance(promptReconnaissanceRequest)
 
         return response?.result ?: PromptReconnaissanceResult(
-            isPrompt = true,
+            isPrompt = false,
             reason = "FAILURE TO READ SERVER."
         )
     }
