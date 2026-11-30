@@ -6,9 +6,10 @@ import com.molokosoft.decisionengine.decisionhistoryscreen.model.DecisionMonthGr
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.molokosoft.decisionengine.homescreen.viewmodel.model.Article
 import com.molokosoft.decisionengine.repositories.ArticlesRepository
+import com.molokosoft.decisionengine.repositories.CredentialStore
 import com.molokosoft.decisionengine.repositories.DecisionRepository
 import com.molokosoft.decisionengine.repositories.QuoteRepository
-import com.molokosoft.decisionengine.repositories.UserDataRepository
+import com.molokosoft.decisionengine.repositories.UserProfileRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,15 +26,16 @@ import kotlin.collections.component2
 class HomeScreenViewModel(
     private val articlesRepository: ArticlesRepository,
     private val decisionRepository: DecisionRepository,
-    private val userDataRepository: UserDataRepository,
+    private val userProfileRepository: UserProfileRepository,
+    private val credentialStore: CredentialStore,
     private val quoteRepository: QuoteRepository
 ) : ViewModel() {
 
     val restoreKeyInformationSeen =
-        userDataRepository.restoreKeyInformationSeen
+        userProfileRepository.restoreKeyInformationSeen
 
     fun setRestoreKeyInformationSeen() {
-        userDataRepository.setRestoreKeyInformationSeen()
+        userProfileRepository.setRestoreKeyInformationSeen()
     }
 
     private val _article =
@@ -43,10 +45,10 @@ class HomeScreenViewModel(
         _article.asStateFlow()
 
      val username =
-         userDataRepository.username
+         userProfileRepository.username
 
     fun setUsername(username: String) {
-        userDataRepository.setUsername(username)
+        userProfileRepository.setUsername(username)
     }
 
     val averageOptionsPerDecision: StateFlow<Int> =
@@ -155,5 +157,5 @@ class HomeScreenViewModel(
         quoteRepository.motivationalQuote()
 
     fun apiKey(): String =
-        userDataRepository.apiKey()
+        credentialStore.getApiKey()
 }

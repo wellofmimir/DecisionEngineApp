@@ -2,7 +2,10 @@ package com.molokosoft.decisionengine.settingsscreen.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.molokosoft.decisionengine.repositories.UserDataRepository
+import com.molokosoft.decisionengine.repositories.CredentialStore
+import com.molokosoft.decisionengine.repositories.EntitlementRepository
+import com.molokosoft.decisionengine.repositories.FeedbackRepository
+import com.molokosoft.decisionengine.repositories.UserProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,11 +13,14 @@ import kotlinx.coroutines.launch
 
 
 class SettingsScreenViewModel(
-    private val userDataRepository: UserDataRepository
+    private val userProfileRepository: UserProfileRepository,
+    private val entitlementRepository: EntitlementRepository,
+    private val credentialStore: CredentialStore,
+    private val feedbackRepository: FeedbackRepository
 ) : ViewModel() {
 
     val username =
-        userDataRepository.username
+        userProfileRepository.username
 
     private val _decisionsLeft =
         MutableStateFlow("")
@@ -23,32 +29,32 @@ class SettingsScreenViewModel(
         _decisionsLeft.asStateFlow()
 
     fun setUsername(username: String) {
-        userDataRepository.setUsername(username)
+        userProfileRepository.setUsername(username)
     }
 
     fun saveFeedback(feedback: String) {
         viewModelScope.launch {
-            userDataRepository.sendFeedback(feedback)
-            userDataRepository.setFeedbackLimitReached()
+            feedbackRepository.sendFeedback(feedback)
+            feedbackRepository.setFeedbackLimitReached()
         }
     }
 
     fun feedbackLimitReached(): Boolean {
-        return userDataRepository.feedbackLimitReached()
+        return feedbackRepository.feedbackLimitReached()
     }
 
     fun resetFeedbackLimitReached() {
-        return userDataRepository.resetFeedbackLimitReached()
+        return feedbackRepository.resetFeedbackLimitReached()
     }
 
     fun getDecisionsLeft() {
         viewModelScope.launch {
             _decisionsLeft.value =
-                userDataRepository.decisionsLeft()
+                entitlementRepository.decisionsLeft()
         }
     }
 
     fun apiKey(): String {
-        return userDataRepository.apiKey()
+        return credentialStore.getApiKey()
     }
 }

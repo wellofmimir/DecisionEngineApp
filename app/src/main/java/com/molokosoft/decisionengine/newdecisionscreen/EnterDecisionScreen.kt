@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.molokosoft.decisionengine.billing.model.SubscriptionProduct
+import com.molokosoft.decisionengine.commonclasses.DecisionCategory
 import com.molokosoft.decisionengine.commonclasses.ProductTypes
 
 import com.molokosoft.decisionengine.newdecisionscreen.dialogs.EnterOptionDialog
@@ -222,7 +223,7 @@ private fun EnterDecisionScreenContent(
     }
 
     LaunchedEffect(showWaitingForAnalysisScreen) {
-        if (showWaitingForAnalysisScreen && !showNoMoreUsagesScreen)
+        if (showWaitingForAnalysisScreen)
             currentScreen = DecisionScreen.WaitingForAnalysisScreen
     }
 
@@ -253,9 +254,9 @@ private fun EnterDecisionScreenContent(
                 selectedCommonDecision = decision
                 currentScreen = DecisionScreen.ExplainCommonDecision
             },
-            onOwnDecisionClicked = {
-                selectedCommonDecision = null
-                currentScreen = DecisionScreen.EnterDecisionName
+            onBackClicked = {
+                newDecisionViewModel.resetDraft()
+                onBackClicked()
             }
         )
 
@@ -269,14 +270,19 @@ private fun EnterDecisionScreenContent(
                     explanation = decision.explanation,
                     exampleOptions = decision.exampleOptions,
                     onStartClicked = {
-                        newDecisionViewModel.setTitle(decision.title)
-                        newDecisionViewModel.setDecisionType(false)
-                        currentScreen = DecisionScreen.EnterDecisionOptions
-                        scope.launch {
-                            newDecisionViewModel.generateQuiz(
-                                decisionTitle = decision.title,
-                                category = decision.category.name.lowercase().replaceFirstChar { it.uppercase() }
-                            )
+                        if (decision.category == DecisionCategory.OTHER) {
+                            selectedCommonDecision = null
+                            currentScreen = DecisionScreen.EnterDecisionName
+                        } else {
+                            newDecisionViewModel.setTitle(decision.title)
+                            newDecisionViewModel.setDecisionType(false)
+                            currentScreen = DecisionScreen.EnterDecisionOptions
+                            scope.launch {
+                                newDecisionViewModel.generateQuiz(
+                                    decisionTitle = decision.title,
+                                    category = decision.category.name.lowercase().replaceFirstChar { it.uppercase() }
+                                )
+                            }
                         }
                     },
                     onBackClicked = {
@@ -539,11 +545,6 @@ private fun EnterDecisionScreenContent(
         DecisionScreen.RateComparisonCriteria -> {
             if (nextOptionName == null) {
                 LaunchedEffect(Unit) {
-                    if (newDecisionViewModel.isOnboarding) {
-                        onContinueClicked(ErrorCodes.SUCCESS, ProductTypes.Undefined)
-                        return@LaunchedEffect
-                    }
-
                     scope.launch {
                         newDecisionViewModel.onComparisonCompleted()
                     }
@@ -653,10 +654,10 @@ private fun EnterDecisionScreenContent(
                 modifier = modifier
                     .fillMaxHeight(),
                 texts = listOf(
-                    "Analyzing your decision...\n" + "This usually takes just a few seconds.",
-                    "Weighing the important factors...\n" + "This won't take long.",
-                    "Working through your decision...\n" + "Almost there.",
-                    "Finding the key factors in your decision...\n" + "Just a moment."
+                    "Analyzing your decision...",
+                    "Weighing the important factors...",
+                    "Working through your decision...",
+                    "Finding the key factors in your decision..."
                 )
             )
         }

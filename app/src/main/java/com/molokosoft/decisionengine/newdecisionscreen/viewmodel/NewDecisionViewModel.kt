@@ -5,9 +5,10 @@ import androidx.lifecycle.ViewModel
 import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.model.*
 import kotlin.coroutines.cancellation.CancellationException
 
-import com.molokosoft.decisionengine.repositories.FactorAnalysisRepository
-import com.molokosoft.decisionengine.repositories.BackendRepository
-import com.molokosoft.decisionengine.repositories.UserDataRepository
+import com.molokosoft.decisionengine.repositories.CredentialStore
+import com.molokosoft.decisionengine.repositories.EntitlementRepository
+import com.molokosoft.decisionengine.repositories.PurchaseRepository
+import com.molokosoft.decisionengine.repositories.UserProfileRepository
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +28,6 @@ import com.molokosoft.decisionengine.commonclasses.ProductTypes
 import com.molokosoft.decisionengine.billing.BillingManager
 import com.molokosoft.decisionengine.billing.model.BillingProduct
 import com.molokosoft.decisionengine.billing.model.SubscriptionProduct
-import com.molokosoft.decisionengine.network.backend.DecisionEngineClient
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.DecisionAnalysisResult
 import com.molokosoft.decisionengine.network.backend.model.dto.security.SafetyClassification
 import com.molokosoft.decisionengine.network.backend.model.dto.security.PromptReconnaissanceResult
@@ -44,6 +44,7 @@ import com.molokosoft.decisionengine.repositories.model.OptionAnalysis
 import com.molokosoft.decisionengine.repositories.model.CriterionAnalysis
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
@@ -72,19 +73,19 @@ sealed interface QuizAnswer {
 }
 
 class NewDecisionViewModel(
-    private val factorAnalysisRepository: FactorAnalysisRepository,
-    private val backendRepository: BackendRepository,
-    private val userDataRepository: UserDataRepository,
+    private val userProfileRepository: UserProfileRepository,
+    private val entitlementRepository: EntitlementRepository,
+    private val purchaseRepository: PurchaseRepository,
+    private val credentialStore: CredentialStore,
     private val decisionRepository: DecisionRepository,
-    private val billingManager: BillingManager,
-    private val decisionEngineClient: DecisionEngineClient
+    private val billingManager: BillingManager
 ) : ViewModel() {
 
     private val _backendAvailable = MutableStateFlow(true)
     val backendAvailable = _backendAvailable.asStateFlow()
 
     suspend fun checkBackendAvailability(): Boolean {
-        val isAvailable = backendRepository.checkAvailability()
+        val isAvailable = entitlementRepository.checkAvailability()
         _backendAvailable.value = isAvailable
         return isAvailable
     }
@@ -147,20 +148,16 @@ class NewDecisionViewModel(
         _subscriptionProducts.asStateFlow()
 
     val ratingInfoDialogSeen =
-        userDataRepository.ratingInfoDialogSeen
+        userProfileRepository.ratingInfoDialogSeen
 
     val importanceInfoDialogSeen =
-        userDataRepository.importanceInfoDialogSeen
+        userProfileRepository.importanceInfoDialogSeen
 
     val decisionInfoDialogSeen =
-        userDataRepository.decisionInfoDialogSeen
+        userProfileRepository.decisionInfoDialogSeen
 
     val optionInfoDialogSeen =
-        userDataRepository.optionInfoDialogSeen
-
-    fun startOnboarding() {
-        isOnboarding = true
-    }
+        userProfileRepository.optionInfoDialogSeen
 
     var isOnboarding: Boolean = false
         private set
@@ -211,30 +208,14 @@ class NewDecisionViewModel(
     val analysisDone =
         _analysisDone.asStateFlow()
 
-    val criteriaNames: StateFlow<List<String>> =
-        draft
-            .map { draft ->
-                draft.criteria.map {
-                    criterion -> criterion.name
-                }
-            }
-            .stateIn(
-                viewModelScope,
-                SharingStarted.WhileSubscribed(5000),
-                emptyList()
-            )
-
     fun setRatingInfoDialogSeen() =
-        userDataRepository.setRatingInfoDialogSeen()
-
-    fun setImportanceInfoDialogSeen() =
-        userDataRepository.setImportanceInfoDialogSeen()
+        userProfileRepository.setRatingInfoDialogSeen()
 
     fun setDecisionInfoDialogSeen() =
-        userDataRepository.setDecisionInfoDialogSeen()
+        userProfileRepository.setDecisionInfoDialogSeen()
 
     fun setOptionInfoDialogSeen() =
-        userDataRepository.setOptionInfoDialogSeen()
+        userProfileRepository.setOptionInfoDialogSeen()
 
     fun resetDraft() {
         viewModelScope.launch {
@@ -278,7 +259,9 @@ class NewDecisionViewModel(
                     availabilityCheckPassed = checkBackendAvailability()
                     if (!availabilityCheckPassed) return@launch
 
-                    val response = decisionEngineClient.evaluateQuizText(question.toTextEvaluationRequest(quiz, answer.value))
+                    val response = decisionRepository.evaluateQuizText(
+                        question.toTextEvaluationRequest(quiz, answer.value)
+                    )
 
                     if (response != null && _quizQuestionIndex.value == currentIndex && _draft.value.quiz?.result?.quizId == quiz.quizId) {
                         _quizTextEvaluations.update {
@@ -569,7 +552,7 @@ class NewDecisionViewModel(
         if (isOnboarding) {
 
             val remainingUsages =
-                decisionEngineClient.getRemainingUsages()
+                entitlementRepository.getAccessStatus()
 
             if (remainingUsages == null) {
                 Log.e("Billing", "remainingUsages == null")
@@ -579,9 +562,9 @@ class NewDecisionViewModel(
             }
 
             _showNoMoreUsagesScreen.value =
-                remainingUsages.accessStatus.remainingUsages == 0
+                remainingUsages == 0
 
-            if (remainingUsages.accessStatus.remainingUsages > 0) {
+            if (remainingUsages > 0) {
                 _showWaitingForAnalysisScreen.value = true
                 startAnalysis()
             } else {
@@ -594,37 +577,11 @@ class NewDecisionViewModel(
 
     suspend fun onComparisonCompleted() {
         Log.d("Billing", "onComparisonCompleted START")
-
-        if (isOnboarding) {
-            Log.d("Billing", "Onboarding -> return")
-            return
-        }
-
-        Log.d("Billing", "BEFORE getRemainingUsages()")
-
         _showWaitingForAnalysisScreen.value = true
-
-        val remainingUsages =
-            decisionEngineClient.getRemainingUsages()
-
-        Log.d("Billing", "AFTER getRemainingUsages(): $remainingUsages")
-
-        if (remainingUsages == null) {
-            Log.e("Billing", "remainingUsages == null")
-            _showWaitingForAnalysisScreen.value = false
-            _showNoMoreUsagesScreen.value = true
-            return
-        }
-
-        val remaining =
-            remainingUsages.accessStatus.remainingUsages
-
-        Log.d("Billing", "Remaining usages: $remaining")
-
-        _showNoMoreUsagesScreen.value = remaining == 0
-
-        if (remaining > 0)
-            startAnalysis()
+        calculateDecisionMatrix()
+        delay(3000)
+        _showWaitingForAnalysisScreen.value = false
+        _analysisDone.value = true
     }
 
     fun getNextOption(): String? {
@@ -634,13 +591,13 @@ class NewDecisionViewModel(
             }?.name
     }
 
-    suspend fun calculateDecisionMatrix() {
+    fun calculateDecisionMatrix() {
         Log.d("NewDecisionViewModel", "DecisionMatrix: Calculation starts now.")
 
         _draft.update {
             it.copy(
                 optionAnalyses =
-                    factorAnalysisRepository.analyzeOptions(it.options)
+                    decisionRepository.analyzeOptions(it.options)
             )
         }
     }
@@ -649,7 +606,7 @@ class NewDecisionViewModel(
         Log.d("NewDecisionViewModel", "Analysis get's started.")
 
         val analysisResult =
-            factorAnalysisRepository.getAiAnalysis(_draft.value.optionAnalyses)
+            decisionRepository.getAiAnalysis(_draft.value.optionAnalyses)
 
         when (analysisResult) {
             is AiAnalysisResult.Success -> {
@@ -678,15 +635,9 @@ class NewDecisionViewModel(
         }
     }
 
-    fun saveEMail(eMail: EMail) {
-        viewModelScope.launch {
-            userDataRepository.sendEmail(eMail.toString())
-        }
-    }
-
     suspend fun getSafetyClassification(title: String): SafetyClassification? {
         val result =
-            factorAnalysisRepository.safetyClassification(title)
+            decisionRepository.safetyClassification(title)
 
         _draft.update {
             it.copy(
@@ -699,7 +650,7 @@ class NewDecisionViewModel(
 
     suspend fun getPromptReconnaissance(input: String): PromptReconnaissanceResult? {
         val result =
-            factorAnalysisRepository.promptReconnaissance(input)
+            decisionRepository.promptReconnaissance(input)
 
         _draft.update {
             it.copy(
@@ -724,7 +675,7 @@ class NewDecisionViewModel(
             it.copy(quiz = null)
         }
 
-        val quizResponse = factorAnalysisRepository.generateQuiz(
+        val quizResponse = decisionRepository.generateQuiz(
             decisionTitle = decisionTitle
         )
 
@@ -885,7 +836,7 @@ class NewDecisionViewModel(
     ) {
         viewModelScope.launch {
             try {
-                val verified = userDataRepository.verifyPurchase(
+                val verified = purchaseRepository.verifyPurchase(
                     purchaseToken = purchase.purchaseToken,
                     productId = productId,
                     apiKey = apiKey
@@ -1000,7 +951,7 @@ class NewDecisionViewModel(
                 //DecisionEngine once and need to be shown a different screen
 
                 val hasApiKey =
-                    userDataRepository.apiKey().isNotBlank()
+                    credentialStore.getApiKey().isNotBlank()
 
                 purchases.forEach {
                     Log.d("Billing", "Products = ${it.products}")
@@ -1029,7 +980,7 @@ class NewDecisionViewModel(
                             onAccessGranted()
                         },
                         onAccessDenied = {
-                            isOnboarding = userDataRepository.apiKey().isBlank()
+                            isOnboarding = credentialStore.getApiKey().isBlank()
                             onReAccess()
                         },
                         onError = {
@@ -1081,7 +1032,7 @@ class NewDecisionViewModel(
         onAccessDenied: () -> Unit,
         onError: () -> Unit
     ) {
-        val apiKey = userDataRepository.apiKey()
+        val apiKey = credentialStore.getApiKey()
 
         if (apiKey.isBlank()) {
             Log.d("Billing", "No API Key found")
@@ -1096,7 +1047,7 @@ class NewDecisionViewModel(
                 Log.d("Billing", "Calling getRemainingUsages()")
 
                 val result =
-                    decisionEngineClient.getRemainingUsages()
+                    entitlementRepository.getAccessStatus()
 
                 Log.d("Billing", "Returned from getRemainingUsages(): $result")
 
@@ -1108,10 +1059,10 @@ class NewDecisionViewModel(
 
                 Log.d(
                     "Billing",
-                    "Remaining usages: ${result.accessStatus.remainingUsages}"
+                    "Remaining usages: $result"
                 )
 
-                if (result.accessStatus.remainingUsages > 0) {
+                if (result > 0) {
                     onAccessGranted()
                 } else {
                     onAccessDenied()
@@ -1132,9 +1083,10 @@ class NewDecisionViewModel(
         productType: ProductTypes,
         activity: Activity,
         onSuccess: () -> Unit,
-        onFailure: () -> Unit,
-        apiKey: String?
+        onFailure: () -> Unit
     ) {
+        val apiKey = credentialStore.getApiKey().ifBlank { null }
+
         Log.d(
             "Billing",
             "START BILLING PROCESS: ${productType.value}"

@@ -7,7 +7,6 @@ import com.molokosoft.decisionengine.database.entities.DailyArticleEntity
 import com.molokosoft.decisionengine.homescreen.viewmodel.model.Article
 import com.molokosoft.decisionengine.network.backend.DecisionEngineClient
 import com.molokosoft.decisionengine.network.backend.model.responses.dailyarticle.DailyArticleResponse
-import com.molokosoft.decisionengine.preferences.SecurePreferences
 
 fun DailyArticleResponse.toArticle(): Article {
     return Article(
@@ -22,7 +21,7 @@ fun DailyArticleResponse.toArticle(): Article {
 
 class ArticlesRepository(
     context: Context,
-    private val securePreferences: SecurePreferences,
+    private val localDataSource: ArticleLocalDataSource,
     private val decisionEngineClient: DecisionEngineClient
 ) {
     private val database =
@@ -32,11 +31,11 @@ class ArticlesRepository(
         database.dailyArticleDao()
 
     fun setDailyArticleObtained() {
-        securePreferences.setDailyArticleObtained()
+        localDataSource.setDailyArticleObtained()
     }
 
     fun dailyArticleObtained(): Boolean {
-        return securePreferences.dailyArticleObtained()
+        return localDataSource.dailyArticleObtained()
     }
 
     suspend fun saveDailyArticle(article: Article) {

@@ -20,7 +20,6 @@ import com.molokosoft.decisionengine.commonuielements.screens.WaitingScreenWithR
 import kotlinx.coroutines.delay
 
 sealed class DecisionResultScreen {
-    data object CalculatingRecommendation : DecisionResultScreen()
     data object RecommendedDecision : DecisionResultScreen()
     data object ScoreBreakdown : DecisionResultScreen()
 
@@ -31,16 +30,6 @@ sealed class DecisionResultScreen {
     data object Summary : DecisionResultScreen()
 }
 
-fun DecisionResultScreen.next(): DecisionResultScreen =
-    when (this) {
-        CalculatingRecommendation -> RecommendedDecision
-        RecommendedDecision -> ScoreBreakdown
-        ScoreBreakdown -> OptionComparison
-        OptionComparison -> ReversibilityAnalysis
-        ReversibilityAnalysis -> Summary
-        Summary -> RecommendedDecision
-    }
-
 @Composable
 fun DecisionResultScreen(
     modifier: Modifier = Modifier,
@@ -48,27 +37,9 @@ fun DecisionResultScreen(
     decisionAnalysisResult: DecisionAnalysisResult?,
     onContinueClicked: () -> Unit
 ){
-    var currentScreen by remember {
-        mutableStateOf<DecisionResultScreen>(CalculatingRecommendation)
-    }
-
-    LaunchedEffect(currentScreen) {
-        if (currentScreen == CalculatingRecommendation) {
-            delay(5000)
-            currentScreen = RecommendedDecision
-        }
-    }
+    var currentScreen by remember { mutableStateOf<DecisionResultScreen>(RecommendedDecision) }
 
     when (currentScreen) {
-        CalculatingRecommendation -> WaitingScreenWithRotatingLogo(
-            modifier = modifier,
-            messageDurationMs = 2500,
-            texts = listOf(
-                "Weighing your priorities against each option...",
-                "Calculating which choice best fits your decision..."
-            )
-        )
-
         RecommendedDecision -> RecommendedChoiceScreen(
             modifier = modifier,
             optionAnalyses = optionAnalyses,
@@ -84,7 +55,6 @@ fun DecisionResultScreen(
             decisionAnalysisResult = decisionAnalysisResult,
             onContinueButtonText = "See Option Breakdown",
             onContinueClicked = {
-                currentScreen = currentScreen.next()
             }
         )
 
@@ -106,7 +76,6 @@ fun DecisionResultScreen(
             decisionAnalysisResult = decisionAnalysisResult,
             optionAnalyses = optionAnalyses,
             onContinueClicked = {
-                currentScreen = currentScreen.next()
             }
         )
 

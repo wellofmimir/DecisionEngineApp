@@ -1,5 +1,7 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens
 
+import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,15 +32,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.molokosoft.decisionengine.R
 import com.molokosoft.decisionengine.commonclasses.DecisionCategory
-import com.molokosoft.decisionengine.commonuielements.getColorToLogo
 import com.molokosoft.decisionengine.commonuielements.getLogo
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 import kotlin.math.cos
@@ -49,13 +48,24 @@ data class CommonDecision(
     val title: String,
     val category: DecisionCategory,
     val explanation: String,
-    val exampleOptions: List<String>
+    val exampleOptions: List<String>,
+    val tileColor: Color
 )
+
+private object CommonDecisionTilePalette {
+    val university = Color(0xFF6FA8DC)
+    val career = Color(0xFFFFAA6C)
+    val home = Color(0xFF77C9A5)
+    val car = Color(0xFFAC93D3)
+    val course = Color(0xFFEF8EA5)
+    val travel = Color(0xFF5DBFC1)
+    val ownDecision = Color(0xFFFFD166)
+}
 
 @Composable
 fun ChooseCommonDecisionScreen(
     onDecisionSelected: (CommonDecision) -> Unit,
-    onOwnDecisionClicked: () -> Unit,
+    onBackClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val typography = LocalAppTypography.current
@@ -64,37 +74,44 @@ fun ChooseCommonDecisionScreen(
         CommonDecision(
             "Choose a\nuniversity", "Which university should I choose?", DecisionCategory.EDUCATION,
             "Compare universities by the subjects they offer, cost, location, campus life, and the support available to you.",
-            listOf("University of Munich", "Berlin Tech", "University of Vienna")
+            listOf("University of Munich", "Berlin Tech", "University of Vienna"),
+            CommonDecisionTilePalette.university
         ),
         CommonDecision(
             "Choose a\ncareer", "Which career should I pursue?", DecisionCategory.CAREER,
             "Explore career paths by considering your interests, strengths, work environment, and long-term goals.",
-            listOf("Software engineer", "Product designer", "Teacher")
+            listOf("Software engineer", "Product designer", "Teacher"),
+            CommonDecisionTilePalette.career
         ),
         CommonDecision(
             "Find a\nplace to live", "Where should I live?", DecisionCategory.HOME,
             "Weigh rent, commute, space, neighborhood, and the kind of daily life you want.",
-            listOf("Stay where I live", "Move closer to work", "Share an apartment")
+            listOf("Stay where I live", "Move closer to work", "Share an apartment"),
+            CommonDecisionTilePalette.home
         ),
         CommonDecision(
             "Choose a\ncar", "Which car should I buy?", DecisionCategory.SHOPPING,
             "Compare your options by price, reliability, running costs, practicality, and environmental impact.",
-            listOf("Buy a new car", "Buy a used car", "Keep my current car")
+            listOf("Buy a new car", "Buy a used car", "Keep my current car"),
+            CommonDecisionTilePalette.car
         ),
         CommonDecision(
             "Choose a\ncourse", "What should I study?", DecisionCategory.EDUCATION,
             "Find a subject that fits your interests, strengths, preferred learning style, and future plans.",
-            listOf("Computer science", "Psychology", "Business")
+            listOf("Computer science", "Psychology", "Business"),
+            CommonDecisionTilePalette.course
         ),
         CommonDecision(
             "Travel", "Where should I travel?", DecisionCategory.TRAVEL,
             "Choose a destination by balancing your budget, travel time, activities, climate, and travel style.",
-            listOf("Japan", "Portugal", "Iceland")
+            listOf("Japan", "Portugal", "Iceland"),
+            CommonDecisionTilePalette.travel
         ),
         CommonDecision(
-            "Other", "Which option should I choose?", DecisionCategory.OTHER,
+            "My own\ndecision", "Which option should I choose?", DecisionCategory.OTHER,
             "Use this for a decision that does not fit the other categories. Compare the alternatives based on what matters most to you.",
-            listOf("Option A", "Option B", "Option C")
+            listOf("Option A", "Option B", "Option C"),
+            CommonDecisionTilePalette.ownDecision
         )
     )
 
@@ -111,15 +128,7 @@ fun ChooseCommonDecisionScreen(
                 .padding(bottom = 72.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(64.dp))
-            Image(
-                painter = painterResource(id = R.drawable.decisionenginelogonew),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxWidth(0.5f)
-                    .aspectRatio(1f)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
+            DecisionEngineLogo()
             Text(
                 text = "What are you deciding?",
                 modifier = Modifier
@@ -163,11 +172,11 @@ fun ChooseCommonDecisionScreen(
         }
 
         Text(
-            text = "I have my own decision",
+            text = "Back",
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 24.dp)
-                .clickable(onClick = onOwnDecisionClicked),
+                .clickable(onClick = onBackClicked),
             textAlign = TextAlign.Center,
             fontSize = typography.titleSmall.fontSize,
             color = Color.Black,
@@ -256,8 +265,8 @@ private fun CommonDecisionTile(
 ) {
     val typography = LocalAppTypography.current
     val shape = remember(rotationDegrees) { createGearShape(rotationDegrees) }
-    val categoryColor = getColorToLogo(choice.category)
-    val contentColor = if (categoryColor.luminance() > 0.45f) Color.Black else Color.White
+    val categoryColor = choice.tileColor
+    val contentColor = Color.Black
 
     Column(
         modifier = modifier

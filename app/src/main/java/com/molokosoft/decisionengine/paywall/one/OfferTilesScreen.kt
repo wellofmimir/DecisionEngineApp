@@ -2,63 +2,66 @@ package com.molokosoft.decisionengine.paywall.one
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.verticalScroll
 import com.molokosoft.decisionengine.R
 import com.molokosoft.decisionengine.billing.model.SubscriptionProduct
-import com.molokosoft.decisionengine.theme.DecisionBlue
-import com.molokosoft.decisionengine.theme.DecisionBlueLight
-import com.molokosoft.decisionengine.theme.DecisionGreen
-import com.molokosoft.decisionengine.theme.LocalAppTypography
-import com.molokosoft.decisionengine.theme.FreeTrialPink
-import com.molokosoft.decisionengine.theme.MostChosenGreen
 import com.molokosoft.decisionengine.commonclasses.ProductTypes
+import com.molokosoft.decisionengine.paywall.offers.OfferCardFifteenDecisions
+import com.molokosoft.decisionengine.theme.DecisionBlue
+import com.molokosoft.decisionengine.theme.LocalAppTypography
+
 
 @Composable
 fun OfferTilesScreen(
     modifier: Modifier = Modifier,
-    subscriptionProducts: List<SubscriptionProduct>,
+    productInformation: List<SubscriptionProduct>,
     onContinueClicked: (offerType: ProductTypes) -> Unit,
-    showBackButton: Boolean = false
+    onBackClicked: () -> Unit,
+    onRestore: () -> Unit,
+    onDeclineClicked: () -> Unit,
+    showBackButton: Boolean = false,
+    showRestorageButton: Boolean = false
 ){
     val typography = LocalAppTypography.current
+    val starterProduct = productInformation.firstOrNull {
+        it.productId == ProductTypes.Usages5.value
+    }
+    val regularProduct = productInformation.firstOrNull {
+        it.productId == ProductTypes.Usages15.value
+    }
+    val extendedProduct = productInformation.firstOrNull {
+        it.productId == ProductTypes.Usages50.value
+    }
 
     Column(
         modifier = modifier
             .background(
                 color = Color.White
             )
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ){
@@ -137,387 +140,117 @@ fun OfferTilesScreen(
 
         Spacer(
             modifier = Modifier
-                .height(16.dp)
+                .height(48.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .shadow(
-                    elevation = 8.dp,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlueLight,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .background(
-                    color = DecisionBlueLight,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .height(128.dp)
-                .fillMaxWidth(0.9f)
-                .clickable(){
-                    onContinueClicked(ProductTypes.Weekly)
-                },
-            contentAlignment = Alignment.CenterStart
-        ){
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ){
-                Spacer(
+        Column {
+            if (starterProduct != null) {
+                OfferCardFifteenDecisions(
+                    price = starterProduct.formattedPrice,
+                    offerText = "One-time payment.",
+                    offerMarketingText = "5 analyses.\nA simple way to get started.",
                     modifier = Modifier
-                        .width(16.dp)
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight(0.75f)
-                        .aspectRatio(1f)
-                        .background(
-                            color = DecisionBlue,
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ){
-                    Image(
-                        painter = painterResource(id = R.drawable.calendardsymbol_foreground),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxWidth(0.5f)
-                    )
-                }
-
-                Spacer(
-                    modifier = Modifier
-                        .width(8.dp)
-                )
-
-                Column {
-                    Spacer(
-                        modifier = Modifier
-                            .height(1.dp)
-                            .weight(1f)
-                    )
-
-                    Text(
-                        text = subscriptionProducts.find {
-                            it.productId == "decisionengine_weekly_subscription"
-                        }?.formattedPrice ?: "$0.89",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black,
-                        fontSize = typography.titleLarge.fontSize,
-                        lineHeight = 8.sp
-                    )
-
-                    Text(
-                        text = "Weekly billing.",
-                        fontWeight = FontWeight.Light,
-                        color = Color.Black,
-                        lineHeight = 8.sp
-                    )
-
-                    Text(
-                        text = "No long-term commitment.",
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.Black,
-                        lineHeight = 8.sp
-                    )
-
-                    Spacer(
-                        modifier = Modifier
-                            .height(1.dp)
-                            .weight(1f)
-                    )
-                }
-
-                Spacer(
-                    modifier = Modifier
-                        .weight(1f)
-                )
-
-                Image(
-                    painter = painterResource(id = R.drawable.pfeil_foreground),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(16.dp, 16.dp)
+                        .clickable {
+                            onContinueClicked(ProductTypes.Usages5)
+                        }
                 )
 
                 Spacer(
                     modifier = Modifier
-                        .width(16.dp)
+                        .height(4.dp)
                 )
             }
-        }
 
-        Spacer(
-            modifier = Modifier
-                .height(4.dp)
-        )
-
-        Box(
-            modifier = Modifier
-                .shadow(
-                    elevation = 8.dp,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlueLight,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .background(
-                    color = DecisionBlueLight,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .height(128.dp)
-                .fillMaxWidth(0.9f)
-                .clickable {
-                    onContinueClicked(ProductTypes.Yearly)
-                },
-            contentAlignment = Alignment.CenterStart
-        ){
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ){
-                Spacer(
-                    modifier = Modifier
-                        .width(16.dp)
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight(0.75f)
-                        .aspectRatio(1f)
-                        .background(
-                            color = DecisionGreen.copy(alpha = 0.7f),
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ){
-                    Image(
-                        painter = painterResource(id = R.drawable.calendardsymbol_foreground),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxWidth(0.5f)
-                    )
-
-                    Image(
-                        painter = painterResource(id = R.drawable.star_blue_foreground),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .fillMaxWidth(0.45f)
-                            .background(
-                                shape = CircleShape,
-                                color = MostChosenGreen
-                            )
-                            .padding(8.dp)
-                    )
+            if (regularProduct != null) {
+                if (starterProduct != null) {
+                    Spacer(Modifier.height(4.dp))
                 }
 
-                Spacer(
+                OfferCardFifteenDecisions(
+                    price = regularProduct.formattedPrice,
+                    offerText = "One-time payment.",
+                    offerMarketingText = "15 analyses.\nUse them whenever you need.",
                     modifier = Modifier
-                        .width(8.dp)
+                        .clickable {
+                            onContinueClicked(ProductTypes.Usages15)
+                        }
                 )
+            }
 
-                Column {
-                    Spacer(
-                        modifier = Modifier
-                            .height(1.dp)
-                            .weight(1f)
-                    )
+            if (extendedProduct != null) {
+                Spacer(Modifier.height(4.dp))
 
-                    Text(
-                        text = subscriptionProducts.find {
-                            it.productId == "yearly_subscription"
-                        }?.formattedPrice ?: "$24.99",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black,
-                        fontSize = typography.titleLarge.fontSize,
-                        lineHeight = 8.sp
-                    )
+                OfferCardFifteenDecisions(
+                    price = extendedProduct.formattedPrice,
+                    offerText = "One-time payment.",
+                    offerMarketingText = "50 analyses.\nFor the decisions ahead.",
+                    modifier = Modifier
+                        .clickable {
+                            onContinueClicked(ProductTypes.Usages50)
+                        }
+                )
+            }
 
-                    Text(
-                        text = "Yearly billing.",
-                        fontWeight = FontWeight.Light,
-                        color = Color.Black,
-                        lineHeight = 8.sp
-                    )
+        }
 
-                    Text(
-                        text = "Save over 30%.",
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.Black,
-                        lineHeight = 8.sp
-                    )
+        if (showRestorageButton) {
+            Spacer(
+                modifier = Modifier
+                    .height(32.dp)
+            )
 
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = MostChosenGreen,
-                                shape = RoundedCornerShape(2.dp)
-                            )
-                            .padding(2.dp)
-                            .align(Alignment.CenterHorizontally)
-
-                    ){
-                        Text(
-                            text = "Most chosen offer",
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.Black,
-                            lineHeight = 8.sp,
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                        )
+            Text(
+                text = "I have a Restore Key",
+                textAlign = TextAlign.Center,
+                color = Color.Black,
+                fontSize = typography.titleSmall.fontSize,
+                textDecoration = TextDecoration.Companion.Underline,
+                modifier = Modifier
+                    .clickable {
+                        onRestore()
                     }
-
-                    Spacer(
-                        modifier = Modifier
-                            .height(1.dp)
-                            .weight(1f)
-                    )
-                }
-
-                Spacer(
-                    modifier = Modifier
-                        .weight(1f)
-                )
-
-                Image(
-                    painter = painterResource(id = R.drawable.pfeil_foreground),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(16.dp, 16.dp)
-                )
-
-                Spacer(
-                    modifier = Modifier
-                        .width(16.dp)
-                )
-            }
-        }
-
-        Spacer(
-            modifier = Modifier
-                .height(4.dp)
-        )
-
-        Box(
-            modifier = Modifier
-                .shadow(
-                    elevation = 8.dp,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlueLight,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .background(
-                    color = DecisionBlueLight,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .height(128.dp)
-                .fillMaxWidth(0.9f)
-                .clickable {
-                    onContinueClicked(ProductTypes.Usages15)
-                },
-            contentAlignment = Alignment.CenterStart
-        ){
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ){
-                Spacer(
-                    modifier = Modifier
-                        .width(16.dp)
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight(0.75f)
-                        .aspectRatio(1f)
-                        .background(
-                            color = FreeTrialPink,
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ){
-                    Image(
-                        painter = painterResource(id = R.drawable.padlock_foreground),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxWidth(0.5f)
-                    )
-                }
-
-                Spacer(
-                    modifier = Modifier
-                        .width(8.dp)
-                )
-
-                Column {
-                    Spacer(
-                        modifier = Modifier
-                            .height(1.dp)
-                            .weight(1f)
-                    )
-
-                    Text(
-                        text = "Free Trial",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Black,
-                        fontSize = typography.titleLarge.fontSize,
-                        lineHeight = 8.sp
-                    )
-
-                    Text(
-                        text = "Full Premium Access.",
-                        fontWeight = FontWeight.Light,
-                        color = Color.Black,
-                        lineHeight = 8.sp
-                    )
-
-                    Text(
-                        text = "We'll remind you\nbefore your trial ends.",
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.Black,
-                        lineHeight = 13.sp
-                    )
-
-                    Spacer(
-                        modifier = Modifier
-                            .height(1.dp)
-                            .weight(1f)
-                    )
-                }
-
-                Spacer(
-                    modifier = Modifier
-                        .weight(1f)
-                )
-
-                Image(
-                    painter = painterResource(id = R.drawable.pfeil_foreground),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(16.dp, 16.dp)
-                )
-
-                Spacer(
-                    modifier = Modifier
-                        .width(16.dp)
-                )
-            }
+            )
         }
 
         Spacer(
             modifier = Modifier
                 .weight(1f)
         )
+
+        Text(
+            text = "No, Thanks",
+            textAlign = TextAlign.Center,
+            color = Color.Black,
+            fontSize = typography.titleSmall.fontSize,
+            textDecoration = TextDecoration.Companion.Underline,
+            modifier = Modifier
+                .clickable {
+                    onDeclineClicked()
+                }
+        )
+
+        Spacer(
+            modifier = Modifier
+                .height(16.dp)
+        )
+
+        if (showBackButton) {
+            Text(
+                text = "Back",
+                textAlign = TextAlign.Center,
+                color = Color.Black,
+                fontSize = typography.titleSmall.fontSize,
+                textDecoration = TextDecoration.Companion.Underline,
+                modifier = Modifier
+                    .clickable {
+                        onBackClicked()
+                    }
+            )
+
+            Spacer(
+                modifier = Modifier
+                    .height(16.dp)
+            )
+        }
     }
 }

@@ -22,16 +22,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.molokosoft.decisionengine.theme.DecisionEngineTheme
 import com.molokosoft.decisionengine.welcomescreen.WelcomeScreen
 import com.molokosoft.decisionengine.AppState.*
-import com.molokosoft.decisionengine.network.SharedHttpClient
 import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.NewDecisionViewModel
 import com.molokosoft.decisionengine.paywall.PaywallScreen
-import com.molokosoft.decisionengine.repositories.FactorAnalysisRepository
-import com.molokosoft.decisionengine.network.backend.DecisionEngineClient
-import com.molokosoft.decisionengine.repositories.UserDataRepository
 import com.molokosoft.decisionengine.billing.BillingManager
 import com.molokosoft.decisionengine.decisionhistoryscreen.viewmodel.DecisionHistoryViewModel
-import com.molokosoft.decisionengine.preferences.SecurePreferences
-import com.molokosoft.decisionengine.repositories.DecisionRepository
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
@@ -44,11 +38,7 @@ import com.molokosoft.decisionengine.commonuielements.screens.ConnectionErrorScr
 import com.molokosoft.decisionengine.commonuielements.dialogs.ErrorDialog
 import com.molokosoft.decisionengine.commonuielements.screens.WaitingScreenWithRotatingLogo
 import com.molokosoft.decisionengine.homescreen.dialogs.EnterRestoreKeyDialog
-import java.util.UUID
 import com.molokosoft.decisionengine.homescreen.viewmodel.HomeScreenViewModel
-import com.molokosoft.decisionengine.repositories.ArticlesRepository
-import com.molokosoft.decisionengine.repositories.BackendRepository
-import com.molokosoft.decisionengine.repositories.QuoteRepository
 import com.molokosoft.decisionengine.settingsscreen.viewmodel.SettingsScreenViewModel
 import com.molokosoft.decisionengine.welcomescreen.SplashScreen
 import kotlinx.coroutines.async
@@ -59,7 +49,7 @@ import kotlinx.coroutines.launch
 
 
 sealed class AppState {
-    data object Loading: AppState()
+    data object CheckingAccess : AppState()
     data object Welcome : AppState()
     data object Onboarding : AppState()
     data object Paywall : AppState()
@@ -91,38 +81,15 @@ class MainActivity : ComponentActivity() {
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 
+        val app = application as App
+
         setContent {
-            val securePreferences = remember {
-                SecurePreferences(applicationContext).apply {
-                    installationId().ifBlank {
-                        setInstallationId(UUID.randomUUID().toString())
-                    }
-                }
-            }
-
-            val decisionRepository = remember {
-                DecisionRepository(applicationContext)
-            }
-
-            val decisionEngineClient = remember {
-                DecisionEngineClient(SharedHttpClient.sharedClient).apply {
-                    setApiKey(securePreferences.apiKey())
-                    setInstallationId(securePreferences.installationId())
-                }
-            }
-
-            val userDataRepository = remember {
-                UserDataRepository(
-                    decisionEngineClient,
-                    securePreferences
-                )
-            }
-
-            val backendRepository = remember {
-                BackendRepository(
-                    decisionEngineClient
-                )
-            }
+            val decisionRepository = app.decisionRepository
+            val userProfileRepository = app.userProfileRepository
+            val entitlementRepository = app.entitlementRepository
+            val purchaseRepository = app.purchaseRepository
+            val credentialStore = app.credentialStore
+            val feedbackRepository = app.feedbackRepository
 
             @Suppress("UNCHECKED_CAST")
             val newDecisionViewModel: NewDecisionViewModel = viewModel(
@@ -130,12 +97,12 @@ class MainActivity : ComponentActivity() {
                     override fun <T : ViewModel> create(modelClass: Class<T>): T {
 
                         return NewDecisionViewModel(
-                            factorAnalysisRepository = FactorAnalysisRepository(decisionEngineClient),
-                            backendRepository = backendRepository,
-                            userDataRepository = userDataRepository,
+                            userProfileRepository = userProfileRepository,
+                            entitlementRepository = entitlementRepository,
+                            purchaseRepository = purchaseRepository,
+                            credentialStore = credentialStore,
                             decisionRepository = decisionRepository,
-                            billingManager = BillingManager(applicationContext),
-                            decisionEngineClient = decisionEngineClient
+                            billingManager = BillingManager(applicationContext)
                         ) as T
                     }
                 }
@@ -158,14 +125,12 @@ class MainActivity : ComponentActivity() {
                 factory = object : ViewModelProvider.Factory {
                     override fun <T : ViewModel> create(modelClass: Class<T>): T {
 
-                        val articlesRepository = ArticlesRepository(applicationContext, securePreferences, decisionEngineClient)
-                        val quoteRepository = QuoteRepository(applicationContext, securePreferences, decisionEngineClient)
-
                         return HomeScreenViewModel(
-                            articlesRepository = articlesRepository,
+                            articlesRepository = app.articlesRepository,
                             decisionRepository = decisionRepository,
-                            userDataRepository = userDataRepository,
-                            quoteRepository = quoteRepository
+                            userProfileRepository = userProfileRepository,
+                            credentialStore = credentialStore,
+                            quoteRepository = app.quoteRepository
                         ) as T
                     }
                 }
@@ -176,7 +141,10 @@ class MainActivity : ComponentActivity() {
                 factory = object : ViewModelProvider.Factory {
                     override fun <T : ViewModel> create(modelClass: Class<T>): T {
                         return SettingsScreenViewModel(
-                            userDataRepository = userDataRepository
+                            userProfileRepository = userProfileRepository,
+                            entitlementRepository = entitlementRepository,
+                            credentialStore = credentialStore,
+                            feedbackRepository = feedbackRepository
                         ) as T
                     }
                 }
@@ -188,7 +156,7 @@ class MainActivity : ComponentActivity() {
             val showQuote by showMotivationalQuote.collectAsState()
             val subscriptionProducts by newDecisionViewModel.subscriptionProducts.collectAsState()
 
-            var appState by remember { mutableStateOf<AppState>(Loading) }
+            var appState by remember { mutableStateOf<AppState>(CheckingAccess) }
             var hasAccess by remember { mutableStateOf(false) }
             var hasError by remember { mutableStateOf(false) }
             var showEnterRestoreKeyDialog by remember { mutableStateOf(false) }
@@ -227,7 +195,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 newDecisionViewModel.loadProducts()
 
-                userDataRepository.apiKey().ifBlank {
+                app.credentialStore.getApiKey().ifBlank {
                     appState = Welcome
                     return@LaunchedEffect
                 }
@@ -235,12 +203,15 @@ class MainActivity : ComponentActivity() {
                 newDecisionViewModel.checkAccess(
                     onAccessGranted = {
                         hasAccess = true
+                        appState = Splash
                     },
                     onAccessDenied = {
                         hasAccess = false
+                        appState = Welcome
                     },
                     onReAccess = {
                         hasAccess = true
+                        appState = Splash
                     },
                     onError = {
                         hasAccess = false
@@ -251,13 +222,16 @@ class MainActivity : ComponentActivity() {
 
             DecisionEngineTheme {
                 when (appState) {
-                    Loading -> {}
+                    CheckingAccess -> SplashScreen(
+                        onDone = {}
+                    )
 
                     Splash -> SplashScreen(
                         onDone = {
-                            if (hasAccess) {
-                                appState = MainApp
-                                return@SplashScreen
+                            appState = if (hasAccess) {
+                                MainApp
+                            } else {
+                                Welcome
                             }
                         }
                     )
@@ -304,7 +278,6 @@ class MainActivity : ComponentActivity() {
                             decisionHistoryViewModel = decisionHistoryViewModel,
                             homeScreenViewModel = homeScreenViewModel,
                             settingsScreenViewModel = settingsScreenViewModel,
-                            userDataRepository = userDataRepository,
                             showMotivationalQuote = showQuote
                         )
                     }
@@ -357,11 +330,10 @@ class MainActivity : ComponentActivity() {
                             lifecycleScope.launch {
 
                                 val isValid =
-                                    backendRepository.checkAuthentication(restoreKey)
+                                    entitlementRepository.checkAuthentication(restoreKey)
 
                                 if (isValid) {
-                                    securePreferences.setApiKey(restoreKey)
-                                    decisionEngineClient.setApiKey(restoreKey)
+                                    app.setApiKey(restoreKey)
                                     newDecisionViewModel.finishRestore()
                                     appState = MainApp
                                 } else {

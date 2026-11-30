@@ -4,16 +4,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.Context
 import androidx.work.*
-import com.molokosoft.decisionengine.network.SharedHttpClient
-import com.molokosoft.decisionengine.network.backend.DecisionEngineClient
-import com.molokosoft.decisionengine.preferences.SecurePreferences
 import com.molokosoft.decisionengine.repositories.QuoteRepository
 import java.util.concurrent.TimeUnit
 
 
 class QuoteWorker (
     context: Context,
-    workerParams: WorkerParameters
+    workerParams: WorkerParameters,
+    private val quoteRepository: QuoteRepository
 ): CoroutineWorker (context, workerParams) {
 
     companion object {
@@ -43,10 +41,6 @@ class QuoteWorker (
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
             try {
-                val securePreferences = SecurePreferences(applicationContext)
-                val decisionEngineClient = DecisionEngineClient(SharedHttpClient.sharedClient)
-                val quoteRepository = QuoteRepository(applicationContext, securePreferences, decisionEngineClient)
-
                 //TODO("Einbauen, dass das hier nicht stattfindet, wenn der User kein Abo hat.")
 
                 val quote = quoteRepository.getMotivationalQuote()

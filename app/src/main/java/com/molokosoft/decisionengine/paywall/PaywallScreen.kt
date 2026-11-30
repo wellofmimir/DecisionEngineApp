@@ -1,6 +1,5 @@
 package com.molokosoft.decisionengine.paywall
 
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,27 +17,17 @@ import com.molokosoft.decisionengine.commonuielements.dialogs.ErrorDialog
 import com.molokosoft.decisionengine.commonclasses.EMail
 
 import com.molokosoft.decisionengine.paywall.one.FeaturesScreen
-import com.molokosoft.decisionengine.paywall.one.EnforceConversionScreen
-import com.molokosoft.decisionengine.paywall.one.FreeTrialScreen
 import com.molokosoft.decisionengine.commonclasses.ProductTypes
 import com.molokosoft.decisionengine.commonuielements.screens.WaitingScreen
+import com.molokosoft.decisionengine.commonuielements.screens.WaitingScreenWithRotatingLogo
 import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.NewDecisionViewModel
 import com.molokosoft.decisionengine.paywall.common.SubscriptionInformationDialog
+import com.molokosoft.decisionengine.paywall.one.OfferTilesScreen
 
 sealed class Paywall {
     data object Features : Paywall()
-    data object EnforceConversion: Paywall()
     data object OfferTiles : Paywall()
-    data object FreeTrial : Paywall()
 }
-
-fun Paywall.next(): Paywall =
-    when (this) {
-        Paywall.Features -> Paywall.EnforceConversion
-        Paywall.EnforceConversion -> Paywall.OfferTiles
-        Paywall.OfferTiles -> Paywall.FreeTrial
-        Paywall.FreeTrial -> Paywall.Features
-    }
 
 
 @Composable
@@ -52,10 +41,6 @@ fun PaywallScreen(
     showOnlyOffer: Boolean = false,
     showRestorage: Boolean = false
 ){
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) {}
-
     var currentScreen by remember {
         mutableStateOf(if (showOnlyOffer)
             Paywall.OfferTiles
@@ -69,7 +54,6 @@ fun PaywallScreen(
     var showSubscriptionInformation by remember { mutableStateOf(false) }
     var subscriptionType: ProductTypes by remember { mutableStateOf(ProductTypes.Undefined) }
 
-    val showWaitingForAnalysisScreen by newDecisionViewModel.showWaitingForAnalysisScreen.collectAsStateWithLifecycle()
     var price by remember { mutableStateOf("") }
     val products by newDecisionViewModel.subscriptionProducts.collectAsState()
 
@@ -84,32 +68,13 @@ fun PaywallScreen(
             }
         )
 
-        Paywall.EnforceConversion -> EnforceConversionScreen(
-            modifier = modifier,
-            onContinueClicked = {
-                currentScreen = currentScreen.next()
-            }
-        )
-
-        Paywall.OfferTiles -> com.molokosoft.decisionengine.paywall.two.OfferTilesScreen(
+        Paywall.OfferTiles -> OfferTilesScreen(
             modifier = modifier,
             productInformation = productInformation,
             onContinueClicked = { chosenSubscription ->
-
-                if (chosenSubscription == ProductTypes.FreeTrial) {
-                    currentScreen = currentScreen.next()
-                    return@OfferTilesScreen
-                }
-
-                if (chosenSubscription == ProductTypes.Usages15) {
-                    price = products.find {
-                        it.productId == ProductTypes.Usages15.value
-                    }?.formattedPrice ?: ""
-                } else if (chosenSubscription == ProductTypes.Weekly) {
-                    price = products.find {
-                        it.productId == ProductTypes.Weekly.value
-                    }?.formattedPrice ?: ""
-                }
+                price = products.find {
+                    it.productId == chosenSubscription.value
+                }?.formattedPrice ?: ""
 
                 showSubscriptionInformation = true
                 subscriptionType = chosenSubscription
@@ -123,30 +88,6 @@ fun PaywallScreen(
             },
             showBackButton = showOnlyOffer,
             showRestorageButton = showRestorage
-        )
-
-        Paywall.FreeTrial -> FreeTrialScreen(
-            modifier = modifier,
-            onBackClicked = {
-                currentScreen = Paywall.OfferTiles
-            },
-            onContinueClicked = { eMailAddress ->
-                if (!eMailAddress.isBlank()) {
-                    if (EMail.tryCreate(eMailAddress) == null) {
-                        errorMessage =
-                            "Incorrect E-Mail Format" to "Please enter a valid e-mail address."
-
-                        hasError = true
-                        return@FreeTrialScreen
-                    }
-                }
-
-                if (Build.VERSION.SDK_INT >= 33) {
-                    notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                }
-
-                onContinueClicked(ProductTypes.FreeTrial, EMail.tryCreate(eMailAddress))
-            }
         )
     }
 
@@ -176,22 +117,6 @@ fun PaywallScreen(
                 showSubscriptionInformation = false
                 onContinueClicked(subscriptionType, null)
             }
-        )
-
-        return
-    }
-
-    if (showWaitingForAnalysisScreen) {
-        WaitingScreen(
-            modifier = modifier
-                .fillMaxHeight(),
-            texts = listOf(
-                "Analyzing your decision...\n" + "This usually takes just a few seconds.",
-                "Weighing the important factors...\n" + "This won't take long.",
-                "Working through your decision...\n" + "Almost there.",
-                "Finding the key factors in your decision...\n" + "Just a moment.",
-                "Walking through your input...\n" + "Just a heartbeat and we're done."
-            )
         )
 
         return

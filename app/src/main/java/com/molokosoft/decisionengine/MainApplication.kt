@@ -33,7 +33,6 @@ import com.molokosoft.decisionengine.decisionhistoryscreen.viewmodel.DecisionHis
 import com.molokosoft.decisionengine.homescreen.viewmodel.HomeScreenViewModel
 import com.molokosoft.decisionengine.newdecisionscreen.viewmodel.model.ErrorCodes
 import com.molokosoft.decisionengine.paywall.PaywallScreen
-import com.molokosoft.decisionengine.repositories.UserDataRepository
 import com.molokosoft.decisionengine.settingsscreen.SettingsScreen
 import com.molokosoft.decisionengine.settingsscreen.viewmodel.SettingsScreenViewModel
 
@@ -46,7 +45,6 @@ fun MainApplication(
     decisionHistoryViewModel: DecisionHistoryViewModel,
     homeScreenViewModel: HomeScreenViewModel,
     settingsScreenViewModel: SettingsScreenViewModel,
-    userDataRepository: UserDataRepository,
     showMotivationalQuote: Boolean = false,
 ){
     val decisionDraft by newDecisionViewModel.draft.collectAsState()
@@ -142,9 +140,6 @@ fun MainApplication(
                                 newDecisionViewModel.startBillingProcess(
                                     productType = productType,
                                     activity = activity,
-                                    apiKey = userDataRepository.apiKey().ifBlank {
-                                        null
-                                    },
                                     onSuccess = {
                                         scope.launch {
                                             newDecisionViewModel.onComparisonCompleted()
@@ -211,9 +206,6 @@ fun MainApplication(
                         newDecisionViewModel.startBillingProcess(
                             productType = productType,
                             activity = activity,
-                            apiKey = userDataRepository.apiKey().ifBlank {
-                                null
-                            },
                             onSuccess = {
                                 scope.launch {
                                     newDecisionViewModel.onComparisonCompleted()

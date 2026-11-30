@@ -1,12 +1,13 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens
 
+import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -58,23 +59,7 @@ fun EnterComparisonCriteriaScreen(
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ){
-        Spacer(
-            modifier = Modifier
-                .height(64.dp)
-        )
-
-        Image(
-            painter = painterResource(id = R.drawable.decisionenginelogonew),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth(0.5f)
-                .aspectRatio(1f)
-        )
-
-        Spacer(
-            modifier = Modifier
-                .height(16.dp)
-        )
+        DecisionEngineLogo()
 
         Text(
             text = "Enter your own",
