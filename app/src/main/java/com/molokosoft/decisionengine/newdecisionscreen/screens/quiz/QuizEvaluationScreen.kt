@@ -1,6 +1,7 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens.quiz
 
 import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,7 +45,6 @@ import com.molokosoft.decisionengine.theme.LocalAppTypography
 @Composable
 fun QuizEvaluationScreen(
     criteria: List<QuizCriterion>,
-    personalityDescription: String,
     onImportanceChanged: (criterionId: String, importance: Int) -> Unit,
     onContinue: (List<QuizCriterion>) -> Unit,
     onBackClicked: () -> Unit,
@@ -183,62 +183,31 @@ fun QuizEvaluationScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Column(
+            Spacer(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(8.dp, RoundedCornerShape(12.dp))
-                    .background(DecisionBlueLight, RoundedCornerShape(12.dp))
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = "Personality estimate",
-                    fontSize = typography.titleMedium.fontSize,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.Black
-                )
+                    .weight(1f)
+            )
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = personalityDescription,
-                    fontSize = typography.titleSmall.fontSize,
-                    color = Color.Black
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Color.White)
-                .padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
+            Spacer(
                 modifier = Modifier
-                    .height(64.dp)
-                    .fillMaxWidth(0.75f)
-                    .background(DecisionBlue, RoundedCornerShape(64.dp))
-                    .clickable {
-                        onContinue(editableCriteria.filter { it.name.isNotBlank() })
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "Continue", color = Color.White)
-            }
+                    .height(16.dp)
+            )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            ActionButtonWithSecondaryText(
+                actionText = "Continue",
+                onAction = {
+                    onContinue(editableCriteria.filter { it.name.isNotBlank() })
+                },
+                secondaryText = "Back to quiz",
+                onSecondaryAction = onBackClicked,
+                secondaryTextSpacing = 8.dp,
+                secondaryTextDecoration = null,
+                showBorder = false
+            )
 
-            Text(
-                text = "Back to quiz",
-                modifier = Modifier.clickable(onClick = onBackClicked),
-                fontSize = typography.titleSmall.fontSize,
-                color = Color.Black
+            Spacer(
+                modifier = Modifier
+                    .height(16.dp)
             )
         }
     }

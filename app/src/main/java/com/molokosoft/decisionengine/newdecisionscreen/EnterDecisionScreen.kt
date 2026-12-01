@@ -84,58 +84,6 @@ sealed class DecisionScreen {
     data object AnalysisErrorScreen : DecisionScreen()
 }
 
-fun DecisionScreen.next(yesOrNoDecision: Boolean = false): DecisionScreen =
-    when (this) {
-        DecisionScreen.ChooseCommonDecision -> DecisionScreen.EnterDecisionName
-        DecisionScreen.ExplainCommonDecision -> DecisionScreen.EnterDecisionOptions
-        DecisionScreen.EnterDecisionName -> {
-            if (yesOrNoDecision)
-                DecisionScreen.RateComparisonCriteria
-            else
-                DecisionScreen.EnterDecisionOptions
-        }
-
-        DecisionScreen.EnterDecisionOptions -> DecisionScreen.QuizGeneratingScreen
-        DecisionScreen.RateComparisonCriteria -> DecisionScreen.EnterDecisionName
-        DecisionScreen.NotAllowedScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.ForbiddenInputScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.NoMoreUsagesScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.WaitingForAnalysisScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.AnalysisErrorScreen -> DecisionScreen.EnterDecisionName
-
-        DecisionScreen.MultipleChoiceScreen -> DecisionScreen.MultipleChoiceScreen
-        DecisionScreen.QuizGeneratingScreen -> DecisionScreen.QuizGeneratingScreen
-        DecisionScreen.QuizEvaluationScreen -> DecisionScreen.RateComparisonCriteria
-        DecisionScreen.TextAnswerScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.YesNoScreen -> DecisionScreen.YesNoScreen
-        DecisionScreen.ArrangeScreen -> DecisionScreen.ArrangeScreen
-        DecisionScreen.SliderScreen -> DecisionScreen.SliderScreen
-    }
-
-fun DecisionScreen.previous(yesOrNoDecision: Boolean = false): DecisionScreen =
-    when (this) {
-        DecisionScreen.MultipleChoiceScreen -> DecisionScreen.MultipleChoiceScreen
-        DecisionScreen.QuizGeneratingScreen -> DecisionScreen.QuizGeneratingScreen
-        DecisionScreen.QuizEvaluationScreen -> DecisionScreen.QuizGeneratingScreen
-        DecisionScreen.TextAnswerScreen -> DecisionScreen.TextAnswerScreen
-        DecisionScreen.YesNoScreen -> DecisionScreen.YesNoScreen
-        DecisionScreen.ArrangeScreen -> DecisionScreen.ArrangeScreen
-        DecisionScreen.SliderScreen -> DecisionScreen.SliderScreen
-
-        DecisionScreen.EnterDecisionOptions -> DecisionScreen.EnterDecisionName
-        DecisionScreen.ChooseCommonDecision -> DecisionScreen.ChooseCommonDecision
-        DecisionScreen.ExplainCommonDecision -> DecisionScreen.ChooseCommonDecision
-        DecisionScreen.RateComparisonCriteria ->
-            if (yesOrNoDecision) DecisionScreen.EnterDecisionName
-            else DecisionScreen.QuizGeneratingScreen
-        DecisionScreen.EnterDecisionName -> DecisionScreen.EnterDecisionName
-        DecisionScreen.NotAllowedScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.ForbiddenInputScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.NoMoreUsagesScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.WaitingForAnalysisScreen -> DecisionScreen.EnterDecisionName
-        DecisionScreen.AnalysisErrorScreen -> DecisionScreen.EnterDecisionName
-    }
-
 @Composable
 fun EnterDecisionScreen(
     newDecisionViewModel: NewDecisionViewModel,
@@ -402,7 +350,6 @@ private fun EnterDecisionScreenContent(
         DecisionScreen.QuizEvaluationScreen -> QuizEvaluationComposable(
             modifier = modifier.fillMaxHeight(),
             criteria = quizEvaluationData.criteria,
-            personalityDescription = quizEvaluationData.personalityDescription,
             onImportanceChanged = newDecisionViewModel::updateQuizCriterionImportance,
             onContinue = { criteria ->
                 newDecisionViewModel.applyQuizCriteriaToDraft(criteria)
@@ -464,11 +411,13 @@ private fun EnterDecisionScreenContent(
                 newDecisionViewModel.setDecisionInfoDialogSeen()
                 selectedCommonDecision = null
 
-                currentScreen = currentScreen.next(yesOrNoDecision)
-                if (!yesOrNoDecision) {
-                    scope.launch {
-                        newDecisionViewModel.generateQuiz(name)
-                    }
+                currentScreen = if (yesOrNoDecision) {
+                    DecisionScreen.QuizGeneratingScreen
+                } else {
+                    DecisionScreen.EnterDecisionOptions
+                }
+                scope.launch {
+                    newDecisionViewModel.generateQuiz(name)
                 }
             }
         )
@@ -527,7 +476,7 @@ private fun EnterDecisionScreenContent(
                 currentScreen = if (selectedCommonDecision != null) {
                     DecisionScreen.ExplainCommonDecision
                 } else {
-                    currentScreen.previous(yesOrNoDecision)
+                    DecisionScreen.EnterDecisionName
                 }
             },
             onNextClicked = {
@@ -537,7 +486,7 @@ private fun EnterDecisionScreenContent(
                     return@EnterDecisionOptionsScreen
                 }
 
-                currentScreen = currentScreen.next()
+                currentScreen = DecisionScreen.QuizGeneratingScreen
             },
             showOptionInfoDialog = !optionInfoDialogSeen
         )
@@ -572,7 +521,7 @@ private fun EnterDecisionScreenContent(
                     criterion.name to (quizDescription ?: suggestionDescription.orEmpty())
                     },
                 onBackClicked = {
-                    currentScreen = currentScreen.previous(yesOrNoDecision)
+                    currentScreen = DecisionScreen.QuizGeneratingScreen
                 },
                 onNextClicked = { list ->
                     val listOfCriteria = list.map { (name, rating) ->

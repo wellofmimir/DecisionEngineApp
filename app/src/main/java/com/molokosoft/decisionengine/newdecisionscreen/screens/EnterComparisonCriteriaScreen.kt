@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 
 import com.molokosoft.decisionengine.R
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 import com.molokosoft.decisionengine.theme.DecisionBlue
 import com.molokosoft.decisionengine.theme.DecisionBlueLight
 import com.molokosoft.decisionengine.theme.LocalAppTypography
@@ -162,46 +163,11 @@ fun EnterComparisonCriteriaScreen(
                 .height(16.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .height(64.dp)
-                .fillMaxWidth(0.75f)
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .background(
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .clickable(){
-                        onNextClicked()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Next",
-                textAlign = TextAlign.Center,
-                color = Color.White
-            )
-        }
-
-        Spacer(
-            modifier = Modifier
-                .height(16.dp)
-        )
-
-        Text(
-            text = "Back",
-            textAlign = TextAlign.Center,
-            color = Color.Black,
-            fontSize = typography.titleSmall.fontSize,
-            textDecoration = TextDecoration.Underline,
-            modifier = Modifier
-                .clickable() {
-                    onBackClicked()
-                }
+        ActionButtonWithSecondaryText(
+            actionText = "Next",
+            onAction = onNextClicked,
+            secondaryText = "Back",
+            onSecondaryAction = onBackClicked
         )
 
         Spacer(

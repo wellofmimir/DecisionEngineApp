@@ -1,6 +1,7 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens
 
 import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -409,54 +410,14 @@ fun RateComparisonCriteriaScreen(
                 .height(32.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .height(64.dp)
-                .fillMaxWidth(0.75f)
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .background(
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .clickable() {
-                    onNextClicked(
-                        ratings.map { (criterion, rating) ->
-                            criterion to rating
-                        }
-                    )
-
-                    ratings.keys.forEach { criterion ->
-                        ratings[criterion] = 5f
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ){
-            Text(
-                text = "Next",
-                textAlign = TextAlign.Center,
-                color = Color.White
-            )
-        }
-
-        Spacer(
-            modifier = Modifier
-                .height(16.dp)
-        )
-
-        Text(
-            text = "Back",
-            textAlign = TextAlign.Center,
-            color = Color.Black,
-            fontSize = typography.titleSmall.fontSize,
-            textDecoration = TextDecoration.Underline,
-            modifier = Modifier
-                .clickable() {
-                    onBackClicked()
-                }
+        ActionButtonWithSecondaryText(
+            actionText = "Next",
+            onAction = {
+                onNextClicked(ratings.map { (criterion, rating) -> criterion to rating })
+                ratings.keys.forEach { criterion -> ratings[criterion] = 5f }
+            },
+            secondaryText = "Back",
+            onSecondaryAction = onBackClicked
         )
 
         Spacer(

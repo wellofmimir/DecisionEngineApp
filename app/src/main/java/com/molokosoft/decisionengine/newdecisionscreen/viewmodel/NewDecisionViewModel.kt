@@ -60,8 +60,7 @@ sealed interface QuizGenerationState {
 }
 
 data class QuizEvaluationData(
-    val criteria: List<QuizCriterion>,
-    val personalityDescription: String
+    val criteria: List<QuizCriterion>
 )
 
 sealed interface QuizAnswer {
@@ -93,6 +92,8 @@ class NewDecisionViewModel(
     private val _draft =
         MutableStateFlow(DecisionDraft())
 
+    private var decisionSaved = false
+
     val draft =
         _draft.asStateFlow()
 
@@ -102,22 +103,17 @@ class NewDecisionViewModel(
     private val _calculatedQuizCriteria = MutableStateFlow<List<QuizCriterion>?>(null)
     private var quizDecisionCategory = "Other"
 
-    private val personalityDescription =
-        "Your answers suggest that you like to understand what matters to you before making a choice. You tend to compare options by looking at how well they fit your priorities."
-
     val quizEvaluationData: StateFlow<QuizEvaluationData> =
         combine(draft, _calculatedQuizCriteria) { currentDraft, calculatedCriteria ->
                 QuizEvaluationData(
-                    criteria = calculatedCriteria ?: currentDraft.quiz?.result?.criteria.orEmpty(),
-                    personalityDescription = personalityDescription
+                    criteria = calculatedCriteria ?: currentDraft.quiz?.result?.criteria.orEmpty()
                 )
             }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5000),
                 QuizEvaluationData(
-                    criteria = emptyList(),
-                    personalityDescription = personalityDescription
+                    criteria = emptyList()
                 )
             )
 
@@ -220,6 +216,8 @@ class NewDecisionViewModel(
     fun resetDraft() {
         viewModelScope.launch {
             _draft.value = DecisionDraft()
+            quizDecisionCategory = "Other"
+            decisionSaved = false
             _quizQuestionIndex.value = null
             _quizAnswers.value = emptyMap()
             _quizTextEvaluations.value = emptyMap()
@@ -580,8 +578,7 @@ class NewDecisionViewModel(
         _showWaitingForAnalysisScreen.value = true
         calculateDecisionMatrix()
         delay(3000)
-        _showWaitingForAnalysisScreen.value = false
-        _analysisDone.value = true
+        finishDecision()
     }
 
     fun getNextOption(): String? {
@@ -616,10 +613,7 @@ class NewDecisionViewModel(
                     )
                 }
 
-                _showWaitingForAnalysisScreen.value = false
-                _analysisDone.value = true
-
-                saveDecision()
+                finishDecision()
                 Log.d("NewDecisionViewModel", "Analysis is finished.")
             }
 
@@ -821,10 +815,26 @@ class NewDecisionViewModel(
     }
 
     private suspend fun saveDecision() {
-        val fullDraft =
-            _draft.value
+        if (decisionSaved)
+            return
 
-        decisionRepository.insertDecision(fullDraft)
+        decisionSaved = true
+
+        try {
+            decisionRepository.insertDecision(
+                draft = _draft.value,
+                fallbackCategory = quizDecisionCategory
+            )
+        } catch (exception: Exception) {
+            decisionSaved = false
+            throw exception
+        }
+    }
+
+    private suspend fun finishDecision() {
+        saveDecision()
+        _showWaitingForAnalysisScreen.value = false
+        _analysisDone.value = true
     }
 
     private fun verifyPurchaseAndContinue(

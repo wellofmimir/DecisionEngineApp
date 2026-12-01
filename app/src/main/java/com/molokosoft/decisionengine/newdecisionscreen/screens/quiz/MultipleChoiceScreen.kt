@@ -1,6 +1,7 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens.quiz
 
 import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -178,46 +179,11 @@ fun MultipleChoiceScreen(
                 .height(16.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .height(64.dp)
-                .fillMaxWidth(0.75f)
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .background(
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .clickable {
-                    onNextClicked(selectedOptionIndex)
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Done",
-                textAlign = TextAlign.Center,
-                color = Color.White
-            )
-        }
-
-        Spacer(
-            modifier = Modifier
-                .height(16.dp)
-        )
-
-        Text(
-            text = "Back",
-            textAlign = TextAlign.Center,
-            color = Color.Black,
-            fontSize = typography.titleSmall.fontSize,
-            textDecoration = TextDecoration.Underline,
-            modifier = Modifier
-                .clickable {
-                    onBackClicked()
-                }
+        ActionButtonWithSecondaryText(
+            actionText = "Done",
+            onAction = { onNextClicked(selectedOptionIndex) },
+            secondaryText = "Back",
+            onSecondaryAction = onBackClicked
         )
 
         Spacer(

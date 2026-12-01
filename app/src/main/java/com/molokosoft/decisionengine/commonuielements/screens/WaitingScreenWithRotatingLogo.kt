@@ -1,11 +1,13 @@
 package com.molokosoft.decisionengine.commonuielements.screens
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,7 +22,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -32,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.molokosoft.decisionengine.R
 import com.molokosoft.decisionengine.theme.LocalAppTypography
+import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 private const val MESSAGE_DURATION_MS = 3500
 
@@ -50,18 +56,21 @@ fun WaitingScreenWithRotatingLogo(
 
     val infiniteTransition = rememberInfiniteTransition(label = "logoWaitingScreen")
 
-    val logoRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 6000,
-                easing = LinearEasing
-            ),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "logoRotation"
-    )
+    val logoRotation = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val nextDirection = logoRotation.value + Random.nextFloat() * 180f - 90f
+            logoRotation.animateTo(
+                targetValue = nextDirection,
+                animationSpec = spring(
+                    dampingRatio = 0.25f,
+                    stiffness = 60f
+                )
+            )
+            delay(250)
+        }
+    }
 
     val messageProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -101,7 +110,7 @@ fun WaitingScreenWithRotatingLogo(
                 modifier = Modifier
                     .fillMaxWidth(0.6f)
                     .aspectRatio(1f)
-                    .rotate(logoRotation)
+                    .rotate(logoRotation.value)
             )
 
             Spacer(

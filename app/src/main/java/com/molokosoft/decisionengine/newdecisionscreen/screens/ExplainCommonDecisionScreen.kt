@@ -1,6 +1,7 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens
 
 import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -125,31 +126,11 @@ fun ExplainCommonDecisionScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(16.dp))
-            Box(
-                modifier = Modifier
-                    .height(64.dp)
-                    .fillMaxWidth(0.75f)
-                    .border(1.dp, DecisionBlue, RoundedCornerShape(64.dp))
-                    .background(DecisionBlue, RoundedCornerShape(64.dp))
-                    .clickable(onClick = onStartClicked),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Start",
-                    textAlign = TextAlign.Center,
-                    color = Color.White
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Back",
-                textAlign = TextAlign.Center,
-                color = Color.Black,
-                fontSize = typography.titleSmall.fontSize,
-                textDecoration = TextDecoration.Underline,
-                modifier = Modifier.clickable {
-                    onBackClicked()
-                }
+            ActionButtonWithSecondaryText(
+                actionText = "Start",
+                onAction = onStartClicked,
+                secondaryText = "Back",
+                onSecondaryAction = onBackClicked
             )
             Spacer(modifier = Modifier.height(16.dp))
         }

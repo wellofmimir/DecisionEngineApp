@@ -1,6 +1,7 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens.quiz
 
 import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 
 import android.widget.Space
 import androidx.compose.foundation.background
@@ -32,6 +33,8 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 
 import androidx.compose.ui.Modifier
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 import com.molokosoft.decisionengine.theme.DecisionBlue
@@ -54,6 +58,7 @@ fun ArrangeTile(
     rank: Int,
     isDragging: Boolean,
     color: Color,
+    height: Dp,
     modifier: Modifier = Modifier
 ) {
     val typography = LocalAppTypography.current
@@ -61,7 +66,7 @@ fun ArrangeTile(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .height(height)
             .clip(RoundedCornerShape(12.dp))
             .background(
                 color = if (isDragging) DecisionBlueLight else color,
@@ -112,6 +117,10 @@ fun ArrangeScreen(
     modifier: Modifier = Modifier
 ) {
     val typography = LocalAppTypography.current
+    val verticalScroll = rememberScrollState()
+    val tileHeight = (300f / options.size.coerceAtLeast(1))
+        .coerceIn(44f, 72f)
+        .dp
 
     val arrangedOptions = remember(options) { options.toMutableStateList() }
     var draggedOffset by remember { mutableFloatStateOf(0f) }
@@ -120,6 +129,7 @@ fun ArrangeScreen(
 
     Column(
         modifier = modifier
+            .verticalScroll(verticalScroll)
             .background(
                 color = Color.White
             )
@@ -263,7 +273,8 @@ fun ArrangeScreen(
                         2 -> DecisionBlue
                         3 -> DecisionBlue
                         else -> DecisionBlue
-                    }
+                    },
+                    height = tileHeight
                 )
             }
         }
@@ -273,46 +284,11 @@ fun ArrangeScreen(
                 .height(16.dp)
         )
 
-        Box(
-            modifier = Modifier
-                .height(64.dp)
-                .fillMaxWidth(0.75f)
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .background(
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .clickable {
-                    onNextClicked(arrangedOptions.toList())
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Done",
-                textAlign = TextAlign.Center,
-                color = Color.White
-            )
-        }
-
-        Spacer(
-            modifier = Modifier
-                .height(16.dp)
-        )
-
-        Text(
-            text = "Back",
-            textAlign = TextAlign.Center,
-            color = Color.Black,
-            fontSize = typography.titleSmall.fontSize,
-            textDecoration = TextDecoration.Underline,
-            modifier = Modifier
-                .clickable {
-                    onBackClicked()
-                }
+        ActionButtonWithSecondaryText(
+            actionText = "Done",
+            onAction = { onNextClicked(arrangedOptions.toList()) },
+            secondaryText = "Back",
+            onSecondaryAction = onBackClicked
         )
 
         Spacer(

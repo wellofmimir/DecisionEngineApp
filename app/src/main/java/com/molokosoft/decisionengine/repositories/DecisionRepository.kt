@@ -45,12 +45,14 @@ class DecisionRepository(
     val decisionHistory =
         dao.getAll()
 
-    suspend fun insertDecision(draft: DecisionDraft) {
+    suspend fun insertDecision(draft: DecisionDraft, fallbackCategory: String = "Other") {
         database.withTransaction {
             val decisionId = dao.insertDecision(
                 DecisionEntity(
                     title = draft.title,
-                    category = draft.decisionAnalysisResult?.category.orEmpty(),
+                    category = draft.decisionAnalysisResult?.category
+                        ?.takeIf { it.isNotBlank() }
+                        ?: fallbackCategory,
                     summary = draft.decisionAnalysisResult?.summary.orEmpty(),
                     recommendedOption = draft.decisionAnalysisResult?.recommendedOption.orEmpty(),
                     whyItStandsOut = draft.decisionAnalysisResult?.whyItStandsOut.orEmpty(),
