@@ -2,6 +2,12 @@ package com.molokosoft.decisionengine.newdecisionscreen.screens
 
 import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,10 +30,12 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
@@ -175,7 +183,7 @@ fun ChooseCommonDecisionScreen(
             text = "Back",
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp)
+                .padding(bottom = 16.dp)
                 .clickable(onClick = onBackClicked),
             textAlign = TextAlign.Center,
             fontSize = typography.titleSmall.fontSize,
@@ -239,10 +247,11 @@ private fun CommonDecisionRow(
         if (leadingEmptySlots > 0) {
             Spacer(modifier = Modifier.weight(leadingEmptySlots))
         }
-        choices.forEach { choice ->
+        choices.forEachIndexed { index, choice ->
             CommonDecisionTile(
                 choice = choice,
                 rotationDegrees = -90f,
+                rotationDirection = if ((rowIndex + index) % 2 == 0) 1f else -1f,
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 1.dp)
@@ -260,39 +269,64 @@ private fun CommonDecisionRow(
 private fun CommonDecisionTile(
     choice: CommonDecision,
     rotationDegrees: Float,
+    rotationDirection: Float,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val typography = LocalAppTypography.current
     val shape = remember(rotationDegrees) { createGearShape(rotationDegrees) }
+    val gearRotation by rememberInfiniteTransition(label = "gearRotation")
+        .animateFloat(
+            initialValue = 0f,
+            targetValue = 360f * rotationDirection,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = 8000,
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "gearRotation"
+        )
     val categoryColor = choice.tileColor
     val contentColor = Color.Black
 
-    Column(
-        modifier = modifier
-            .shadow(4.dp, shape)
-            .clip(shape)
-            .background(categoryColor)
-            .border(2.dp, Color.White, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Box(
+        modifier = modifier.clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = getLogo(choice.category)),
-            contentDescription = null,
-            modifier = Modifier.size(28.dp),
-            colorFilter = ColorFilter.tint(contentColor)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = gearRotation }
+                .shadow(4.dp, shape)
+                .clip(shape)
+                .background(categoryColor)
+                .border(2.dp, Color.White, shape)
         )
-        Spacer(modifier = Modifier.height(1.dp))
-        Text(
-            text = choice.label,
-            textAlign = TextAlign.Center,
-            fontSize = typography.titleSmall.fontSize * 0.82f,
-            lineHeight = typography.titleSmall.fontSize * 0.86f,
-            fontWeight = FontWeight.SemiBold,
-            color = contentColor
-        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(id = getLogo(choice.category)),
+                contentDescription = null,
+                modifier = Modifier.size(28.dp),
+                colorFilter = ColorFilter.tint(contentColor)
+            )
+            Spacer(modifier = Modifier.height(1.dp))
+            Text(
+                text = choice.label,
+                textAlign = TextAlign.Center,
+                fontSize = typography.titleSmall.fontSize * 0.82f,
+                lineHeight = typography.titleSmall.fontSize * 0.86f,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor
+            )
+        }
     }
 }
