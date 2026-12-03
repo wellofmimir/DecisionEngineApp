@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -30,8 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,13 +45,16 @@ import com.molokosoft.decisionengine.network.backend.model.dto.decision.Decision
 import com.molokosoft.decisionengine.repositories.model.OptionAnalysis
 import com.molokosoft.decisionengine.theme.DecisionBlue
 import com.molokosoft.decisionengine.theme.DecisionBlueLight
+import com.molokosoft.decisionengine.theme.DecisionGreen
 import com.molokosoft.decisionengine.theme.EasyReverseGreen
 import com.molokosoft.decisionengine.theme.HardReverseRed
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 import com.molokosoft.decisionengine.theme.MostChosenGreen
 import com.molokosoft.decisionengine.theme.ImpossibleReverseRed
 import com.molokosoft.decisionengine.theme.MediumReverseOrange
+import com.molokosoft.decisionengine.theme.Orange
 import com.molokosoft.decisionengine.theme.VeryEasyReverseGreen
+import kotlin.math.roundToInt
 
 @Composable
 fun KeyInsightCard(
@@ -579,6 +585,182 @@ fun OptionsBreakdownSection(
     }
 }
 
+internal fun contributionColor(percentage: Float): Color {
+    val value = percentage.coerceIn(0f, 100f) / 100f
+    val firstStop = 1f / 3f
+    val secondStop = 2f / 3f
+
+    return when {
+        value < firstStop -> lerp(HardReverseRed, Orange, value / firstStop)
+        value < secondStop -> lerp(
+            Orange,
+            DecisionGreen,
+            (value - firstStop) / (secondStop - firstStop)
+        )
+        else -> lerp(
+            DecisionGreen,
+            MostChosenGreen,
+            (value - secondStop) / (1f - secondStop)
+        )
+    }
+}
+
+private val criterionRowColorPool = listOf(
+    Color(0xFFE48181),
+    Color(0xFFE4C381),
+    Color(0xFFC3E481),
+    Color(0xFF81E481),
+    Color(0xFF81E4C3),
+    Color(0xFF81C3E4),
+    Color(0xFF8181E4),
+    Color(0xFFC381E4),
+    Color(0xFFE481C3)
+)
+
+@Composable
+internal fun OptionAnalysisCard(
+    optionAnalysis: OptionAnalysis,
+    showSurface: Boolean = true,
+    showLogo: Boolean = true
+) {
+    val typography = LocalAppTypography.current
+    val cardShape = RoundedCornerShape(24.dp)
+    val confidence = optionAnalysis.weightedScoreAsPercentage().coerceIn(0, 100)
+    val confidenceColor = contributionColor(confidence.toFloat())
+    val criterionColors = remember(optionAnalysis.analyses) {
+        val shuffledColors = criterionRowColorPool.shuffled()
+        List(optionAnalysis.analyses.size) { shuffledColors[it % shuffledColors.size] }
+    }
+
+    val cardModifier = if (showSurface) {
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .shadow(8.dp, cardShape)
+            .background(DecisionBlueLight, cardShape)
+            .border(1.dp, DecisionBlue.copy(alpha = 0.3f), cardShape)
+            .padding(16.dp)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+
+    Column(
+        modifier = cardModifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (showLogo) {
+            Image(
+                painter = painterResource(R.drawable.decisionenginelogonew),
+                contentDescription = "DecisionEngine",
+                modifier = Modifier
+                    .fillMaxWidth(0.25f)
+                    .aspectRatio(1f)
+                    .border(1.dp, DecisionBlue, CircleShape)
+                    .padding(6.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = optionAnalysis.name,
+            textAlign = TextAlign.Center,
+            fontSize = typography.titleLarge.fontSize,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.Black
+        )
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(confidenceColor.copy(alpha = 0.5f))
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = "Confidence: $confidence%",
+                textAlign = TextAlign.Center,
+                fontSize = typography.titleSmall.fontSize,
+                color = Color.Black
+            )
+        }
+
+        HorizontalDivider(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            color = DecisionBlue.copy(alpha = 0.3f)
+        )
+
+        optionAnalysis.analyses.forEachIndexed { index, criterion ->
+            val percentage = criterion.percentage.coerceIn(0.0, 100.0).roundToInt()
+            val barColor = contributionColor(percentage.toFloat())
+            val rowColor = criterionColors[index]
+            val barShape = RoundedCornerShape(12.dp)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = if (index != optionAnalysis.analyses.lastIndex) 8.dp else 0.dp)
+                    .clip(barShape)
+                    .background(rowColor.copy(alpha = 0.5f), barShape)
+                    .border(1.dp, DecisionBlue.copy(alpha = 0.3f), barShape)
+                    .padding(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = criterion.name,
+                        modifier = Modifier.weight(1f),
+                        fontSize = typography.titleSmall.fontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.Black
+                    )
+                    Text(
+                        text = "$percentage%",
+                        fontSize = typography.titleSmall.fontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.Black
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Importance: ${criterion.importance}/10",
+                        fontSize = typography.bodySmall.fontSize,
+                        color = Color.DarkGray
+                    )
+                    Text(
+                        text = "Score: ${criterion.score}/10",
+                        fontSize = typography.bodySmall.fontSize,
+                        color = Color.DarkGray
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .background(Color.White, barShape)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(percentage / 100f)
+                            .fillMaxSize()
+                            .background(barColor, barShape)
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun ScoreBreakdownScreen(
     modifier: Modifier = Modifier,
@@ -606,6 +788,7 @@ fun ScoreBreakdownScreen(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .verticalScroll(verticalScroll)
+                .fillMaxWidth()
                 .padding(bottom = 96.dp)
 
         ){
@@ -615,7 +798,7 @@ fun ScoreBreakdownScreen(
             )
 
             Text(
-                text = "Factor Analysis",
+                text = "Score Breakdown",
                 textAlign = TextAlign.Center,
                 fontSize = typography.titleLarge.fontSize,
                 fontWeight = FontWeight.SemiBold,
@@ -624,7 +807,7 @@ fun ScoreBreakdownScreen(
             )
 
             Text(
-                text = "Here is how the factors influenced your result.",
+                text = "See how each option performs across your criteria.",
                 textAlign = TextAlign.Center,
                 fontSize = typography.titleSmall.fontSize,
                 color = Color.Black,
@@ -636,23 +819,9 @@ fun ScoreBreakdownScreen(
                     .height(16.dp)
             )
 
-            BiggestImpactCard(
-                biggestFactor = optionAnalyses.first().analyses.first().name
-            )
-
-            Spacer(
-                modifier = Modifier
-                    .height(4.dp)
-            )
-
-            FactorBreakdownSection(
-                optionAnalyses = optionAnalyses
-            )
-
-            Spacer(
-                modifier = Modifier
-                    .height(4.dp)
-            )
+            optionAnalyses.forEach { optionAnalysis ->
+                OptionAnalysisCard(optionAnalysis)
+            }
 
             if (decisionAnalysisResult != null)
                 KeyInsightCard(

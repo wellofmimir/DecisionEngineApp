@@ -10,6 +10,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.Checkbox
 
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -196,7 +197,7 @@ class MainActivity : ComponentActivity() {
                 newDecisionViewModel.loadProducts()
 
                 app.credentialStore.getApiKey().ifBlank {
-                    appState = Welcome
+                    appState = MainApp
                     return@LaunchedEffect
                 }
 

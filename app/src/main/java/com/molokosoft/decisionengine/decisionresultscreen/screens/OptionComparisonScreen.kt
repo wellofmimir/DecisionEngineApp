@@ -1,268 +1,172 @@
 package com.molokosoft.decisionengine.decisionresultscreen.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.runtime.Composable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.molokosoft.decisionengine.R
-
+import com.molokosoft.decisionengine.network.backend.model.dto.decision.DecisionAnalysisResult
 import com.molokosoft.decisionengine.repositories.model.OptionAnalysis
-import com.molokosoft.decisionengine.theme.DecisionBlue
 import com.molokosoft.decisionengine.theme.DecisionBlueLight
-import com.molokosoft.decisionengine.theme.EasyReverseGreen
-import com.molokosoft.decisionengine.theme.HardReverseRed
-import com.molokosoft.decisionengine.theme.ImpossibleReverseRed
 import com.molokosoft.decisionengine.theme.LocalAppTypography
-import com.molokosoft.decisionengine.theme.MediumReverseOrange
-import com.molokosoft.decisionengine.theme.MostChosenGreen
-import com.molokosoft.decisionengine.theme.VeryEasyReverseGreen
-
-@Composable
-fun OptionsDifferenceCard(
-    modifier: Modifier = Modifier,
-    difference: Int,
-    optionName: String
-){
-    val typography = LocalAppTypography.current
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 8.dp,
-                shape = RoundedCornerShape(12.dp)
-            )
-            .background(
-                color = DecisionBlueLight,
-                shape = RoundedCornerShape(12.dp)
-            )
-            .padding(top = 16.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
-    ){
-        Text(
-            text = "What is the difference between the best options?",
-            textAlign = TextAlign.Left,
-            fontSize = typography.titleMedium.fontSize,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.Black,
-            modifier = Modifier
-                .padding(start = 16.dp)
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ){
-            Image(
-                painter = painterResource(id = R.drawable.pokal),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(128.dp)
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(2f),
-                horizontalAlignment = Alignment.Start
-            ){
-                Spacer(
-                    modifier = Modifier
-                        .height(16.dp)
-                )
-
-                Text(
-                    text = "There is a difference of $difference% between the two highest options.",
-                    textAlign = TextAlign.Start,
-                    fontSize = typography.titleSmall.fontSize,
-                    fontWeight = FontWeight.Normal,
-                    color = Color.Black
-                )
-
-                val text = when {
-                    difference >= 20 ->
-                        "The recommendation is very clear. $optionName stands out significantly from all other alternatives."
-
-                    difference >= 10 ->
-                        "$optionName has a clear advantage and is the strongest overall choice."
-
-                    difference >= 5 ->
-                        "Option $optionName performs better overall, although the alternatives remain competitive."
-
-                    difference >= 2 ->
-                        "The top options are fairly close. Small changes in priorities or scores could affect the outcome."
-
-                    else ->
-                        "The top two options are nearly tied. In this case, personal preference or additional considerations should guide your final decision."
-                }
-
-                Text(
-                    text = text,
-                    textAlign = TextAlign.Start,
-                    fontSize = typography.titleSmall.fontSize,
-                    fontWeight = FontWeight.Light,
-                    color = Color.Black
-                )
-            }
-        }
-    }
-}
+import com.molokosoft.decisionengine.theme.DecisionBlue
 
 @Composable
 fun OptionComparisonScreen(
     modifier: Modifier = Modifier,
+    decisionAnalysisResult: DecisionAnalysisResult?,
     optionAnalyses: List<OptionAnalysis>,
     onContinueButtonText: String,
-    onContinueClicked: () -> Unit,
-    onBackClicked: () -> Unit
-){
+    onContinueClicked: () -> Unit
+) {
     val typography = LocalAppTypography.current
-    val verticalScroll = rememberScrollState()
-
-    val isAtBottom by remember {
+    val pagerState = rememberPagerState(pageCount = { optionAnalyses.size })
+    val cardScrollStates = remember(optionAnalyses) {
+        optionAnalyses.map { ScrollState(0) }
+    }
+    val currentCardScrollState = cardScrollStates.getOrNull(pagerState.currentPage)
+    val isAtCardBottom by remember(currentCardScrollState) {
         derivedStateOf {
-            verticalScroll.maxValue == 0 || verticalScroll.value >= verticalScroll.maxValue
+            currentCardScrollState == null ||
+                (currentCardScrollState.viewportSize > 0 &&
+                    (currentCardScrollState.maxValue == 0 ||
+                        currentCardScrollState.value >= currentCardScrollState.maxValue))
+        }
+    }
+    val isLastPagerCard = pagerState.currentPage == optionAnalyses.lastIndex
+    var finishAreaShown by remember(pagerState.currentPage) { mutableStateOf(false) }
+
+    LaunchedEffect(isLastPagerCard, isAtCardBottom) {
+        if (isLastPagerCard && isAtCardBottom) {
+            finishAreaShown = true
         }
     }
 
-    val difference = if (optionAnalyses.size > 1) {
-        optionAnalyses.first().weightedScoreAsPercentage() - optionAnalyses[1].weightedScoreAsPercentage()
-    } else {
-        -1
-    }
-
-    Box(
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .fillMaxSize()
             .background(Color.White)
-    ){
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .verticalScroll(verticalScroll)
-                .padding(bottom = 96.dp)
-
-        ){
-            Spacer(
+    ) {
+        if (optionAnalyses.isNotEmpty()) {
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
-                    .height(32.dp)
-            )
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { page ->
+                val cardShape = RoundedCornerShape(24.dp)
 
-            Text(
-                text = "Options overview",
-                textAlign = TextAlign.Center,
-                fontSize = typography.titleLarge.fontSize,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.Black,
-                lineHeight = 32.sp
-            )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .shadow(8.dp, cardShape)
+                        .background(DecisionBlueLight, cardShape)
+                        .border(1.dp, DecisionBlue.copy(alpha = 0.3f), cardShape)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(cardScrollStates[page])
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Score Breakdown",
+                            textAlign = TextAlign.Center,
+                            fontSize = typography.titleLarge.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.Black,
+                            lineHeight = 32.sp
+                        )
 
-            Text(
-                text = "Compare all options and their overall scores.",
-                textAlign = TextAlign.Center,
-                fontSize = typography.titleSmall.fontSize,
-                color = Color.Black,
-                lineHeight = 16.sp
-            )
+                        Text(
+                            text = "See how each option performs across your criteria.",
+                            textAlign = TextAlign.Center,
+                            fontSize = typography.titleSmall.fontSize,
+                            color = Color.Black,
+                            lineHeight = 16.sp
+                        )
 
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
+                        Spacer(modifier = Modifier.height(16.dp))
 
-            OptionsDifferenceCard(
-                difference = difference,
-                optionName = optionAnalyses.first().name
-            )
+                        OptionAnalysisCard(
+                            optionAnalysis = optionAnalyses[page],
+                            showSurface = false,
+                            showLogo = false
+                        )
+                    }
+                }
+            }
 
-            Spacer(
-                modifier = Modifier
-                    .height(4.dp)
+            PagerIndicator(
+                pageCount = optionAnalyses.size,
+                currentPage = pagerState.currentPage,
+                modifier = Modifier.padding(4.dp)
             )
-
-            OptionsBreakdownSection(
-                optionAnalyses = optionAnalyses
-            )
-
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
         }
 
-        AnimatedVisibility(
-            visible = isAtBottom,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp)
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-                .background(
-                    color = DecisionBlue,
-                    shape = RoundedCornerShape(64.dp)
-                )
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .height(64.dp)
-                    .fillMaxWidth(0.75f)
-                    .border(
-                        width = 1.dp,
-                        color = DecisionBlue,
-                        shape = RoundedCornerShape(64.dp)
-                    )
-                    .background(
-                        color = DecisionBlue,
-                        shape = RoundedCornerShape(64.dp)
-                    )
-                    .clickable {
-                        onContinueClicked()
-                    },
-                contentAlignment = Alignment.Center
+        if (isLastPagerCard) {
+            this@Column.AnimatedVisibility(
+                visible = finishAreaShown,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = onContinueButtonText,
-                    textAlign = TextAlign.Center,
-                    color = Color.White
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(64.dp)
+                                .fillMaxWidth(0.75f)
+                                .border(1.dp, DecisionBlue, RoundedCornerShape(64.dp))
+                                .background(DecisionBlue, RoundedCornerShape(64.dp))
+                                .clickable(onClick = onContinueClicked),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = onContinueButtonText,
+                                textAlign = TextAlign.Center,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     }

@@ -61,12 +61,10 @@ fun DecisionResultScreen(
         OptionComparison ->
             OptionComparisonScreen(
                 modifier = modifier,
+                decisionAnalysisResult = decisionAnalysisResult,
                 optionAnalyses = optionAnalyses,
                 onContinueClicked = {
                     onContinueClicked()
-                },
-                onBackClicked = {
-                    currentScreen = RecommendedDecision
                 },
                 onContinueButtonText = "Finish"
         )
