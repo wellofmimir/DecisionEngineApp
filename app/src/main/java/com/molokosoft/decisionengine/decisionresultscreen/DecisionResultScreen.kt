@@ -17,6 +17,11 @@ import com.molokosoft.decisionengine.repositories.model.OptionAnalysis
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.DecisionAnalysisResult
 import com.molokosoft.decisionengine.decisionresultscreen.screens.OptionComparisonScreen
 import com.molokosoft.decisionengine.commonuielements.screens.WaitingScreenWithRotatingLogo
+import com.molokosoft.decisionengine.premiumfeatures.roadmaptosuccess.RoadmapWelcomeScreen
+import com.molokosoft.decisionengine.premiumfeatures.roadmaptosuccess.checklist.ChecklistMissionRoute
+import com.molokosoft.decisionengine.premiumfeatures.roadmaptosuccess.checklist.data.universityAdmissionChecklistMission
+import com.molokosoft.decisionengine.premiumfeatures.roadmaptosuccess.calculator.CalculatorMissionRoute
+import com.molokosoft.decisionengine.premiumfeatures.roadmaptosuccess.calculator.data.financialFoundationCalculatorMission
 import kotlinx.coroutines.delay
 
 sealed class DecisionResultScreen {
@@ -24,6 +29,11 @@ sealed class DecisionResultScreen {
     data object ScoreBreakdown : DecisionResultScreen()
 
     data object OptionComparison : DecisionResultScreen()
+
+    data object RoadmapWelcome : DecisionResultScreen()
+    data object CalculatorMission : DecisionResultScreen()
+
+    data object ChecklistMission : DecisionResultScreen()
 
     data object ReversibilityAnalysis : DecisionResultScreen()
 
@@ -64,9 +74,30 @@ fun DecisionResultScreen(
                 decisionAnalysisResult = decisionAnalysisResult,
                 optionAnalyses = optionAnalyses,
                 onContinueClicked = {
-                    onContinueClicked()
+                    currentScreen = RoadmapWelcome
                 },
-                onContinueButtonText = "Finish"
+                onContinueButtonText = "Go to Roadmap"
+        )
+
+        RoadmapWelcome -> RoadmapWelcomeScreen(
+            modifier = modifier,
+            onContinueClicked = {
+                currentScreen = CalculatorMission
+            }
+        )
+
+        CalculatorMission -> CalculatorMissionRoute(
+            mission = financialFoundationCalculatorMission,
+            modifier = modifier,
+            onContinueAfterCompletion = {
+                currentScreen = ChecklistMission
+            }
+        )
+
+        ChecklistMission -> ChecklistMissionRoute(
+            mission = universityAdmissionChecklistMission,
+            modifier = modifier,
+            onContinueAfterCompletion = onContinueClicked
         )
 
         ReversibilityAnalysis -> ReversibilityAnalysisScreen(

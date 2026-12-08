@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import com.molokosoft.decisionengine.theme.DecisionBlueLight
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 
@@ -58,6 +59,9 @@ fun LearnMoreAboutSection(
             color = Color.Black,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(horizontal = 4.dp, vertical = 4.dp)
         )
@@ -89,6 +93,9 @@ fun LearnMoreAboutSection(
                 color = Color.Black,
                 fontWeight = FontWeight.Light,
                 textAlign = TextAlign.Center,
+                minLines = 3,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
@@ -101,13 +108,7 @@ fun LearnMoreAboutSection(
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier
                     .padding(horizontal = 8.dp)
-                    .clickable() {
-                        shortText.ifBlank {
-                            return@clickable
-                        }
-
-                        onReadArticleClicked()
-                    }
+                    .clickable(enabled = shortText.isNotBlank(), onClick = onReadArticleClicked)
             )
         }
     }

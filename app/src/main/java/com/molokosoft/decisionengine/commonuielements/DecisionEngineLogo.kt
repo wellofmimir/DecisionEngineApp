@@ -60,13 +60,20 @@ fun DecisionEngineLogo(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.height(64.dp))
-        Image(
-            painter = painterResource(id = R.drawable.decisionenginelogonew),
-            contentDescription = null,
+        DecisionEngineLogoImage(
             modifier = Modifier
                 .size(logoSize)
                 .rotate(if (compassLike) logoRotation.value else 0f)
         )
         Spacer(modifier = Modifier.height(16.dp))
     }
+}
+
+@Composable
+internal fun DecisionEngineLogoImage(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(id = R.drawable.decisionenginelogonew),
+        contentDescription = null,
+        modifier = modifier
+    )
 }

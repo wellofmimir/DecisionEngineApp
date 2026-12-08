@@ -1,8 +1,9 @@
 package com.molokosoft.decisionengine.homescreen.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.molokosoft.decisionengine.decisionhistoryscreen.model.DecisionMonthGroup
+import com.molokosoft.decisionengine.database.relation.DecisionCompleteRelation
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.molokosoft.decisionengine.homescreen.viewmodel.model.Article
 import com.molokosoft.decisionengine.repositories.ArticlesRepository
@@ -13,6 +14,7 @@ import com.molokosoft.decisionengine.repositories.UserProfileRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -20,8 +22,13 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
-import kotlin.collections.component1
-import kotlin.collections.component2
+
+data class HomeDecisionOverview(
+    val recentDecisions: List<DecisionCompleteRelation> = emptyList(),
+    val averageConfidence: Int = 0,
+    val amountOfDecisions: Int = 0,
+    val averageOptionsPerDecision: Int = 0
+)
 
 class HomeScreenViewModel(
     private val articlesRepository: ArticlesRepository,
@@ -51,84 +58,35 @@ class HomeScreenViewModel(
         userProfileRepository.setUsername(username)
     }
 
-    val averageOptionsPerDecision: StateFlow<Int> =
+    val decisionOverview: StateFlow<HomeDecisionOverview?> =
         decisionRepository.decisionHistory
             .map { decisions ->
-
-                val average = decisions
-                    .map { it
-                        it.options.size
-                    }
-                    .average()
-                    .toInt()
-
-                average
-            }
-            .stateIn(
-                viewModelScope,
-                SharingStarted.WhileSubscribed(1000),
-                0
-            )
-
-    val amountOfDecisions: StateFlow<Int> =
-        decisionRepository.decisionHistory
-            .map {
-                it.size
-            }
-            .stateIn(
-                viewModelScope,
-                SharingStarted.WhileSubscribed(1000),
-                0
-            )
-
-    val averageConfidence: StateFlow<Int> =
-        decisionRepository.decisionHistory
-            .map { decisions ->
-
-                val confidences = decisions
-                    .map { decision ->
-                        decision.options.maxByOrNull {
-                            it.option.confidence
-                        }
-                    }
-
-                val average = confidences
-                    .map {
-                        it?.option?.confidence ?: 0
-                    }
-                    .average()
-                    .toInt()
-
-                average
-            }
-            .stateIn(
-                viewModelScope,
-                SharingStarted.WhileSubscribed(1000),
-                0
-            )
-
-    val historyItems: StateFlow<List<DecisionMonthGroup>> =
-        decisionRepository.decisionHistory
-            .map { decisions ->
-                decisions.groupBy {
+                val zone = ZoneId.systemDefault()
+                val decisionsByMonth = decisions.groupBy {
                     Instant.ofEpochMilli(it.decision.createdAt)
-                        .atZone(ZoneId.systemDefault())
-                        .let { zoned ->
-                            YearMonth.from(zoned)
-                        }
-                }.map { (month, decisions) ->
-                        DecisionMonthGroup(
-                            yearMonth = month,
-                            decisions = decisions
-                        )
-                    }
+                        .atZone(zone)
+                        .let(YearMonth::from)
+                }
+
+                HomeDecisionOverview(
+                    recentDecisions = decisionsByMonth.values.firstOrNull().orEmpty(),
+                    averageConfidence = decisions
+                        .map { decision -> decision.options.maxOfOrNull { it.option.confidence } ?: 0 }
+                        .average()
+                        .toInt(),
+                    amountOfDecisions = decisions.size,
+                    averageOptionsPerDecision = decisions.map { it.options.size }.average().toInt()
+                )
+            }
+            .catch { error ->
+                Log.e("DecisionEngine", "Unable to load home decision history", error)
+                emit(HomeDecisionOverview())
             }
             .stateIn(
                 viewModelScope,
-                SharingStarted.WhileSubscribed(5000),
-                emptyList()
+                SharingStarted.Eagerly,
+                null
             )
-
 
     fun getDailyArticle() {
         viewModelScope.launch {

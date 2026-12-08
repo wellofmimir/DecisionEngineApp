@@ -4,10 +4,14 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Column
@@ -24,10 +28,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
@@ -38,10 +45,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.molokosoft.decisionengine.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import com.molokosoft.decisionengine.commonuielements.dialogs.RestoreKeyDialog
 import com.molokosoft.decisionengine.database.relation.DecisionCompleteRelation
@@ -55,6 +64,10 @@ import com.molokosoft.decisionengine.homescreen.dialogs.ReadArticleDialog
 import com.molokosoft.decisionengine.homescreen.viewmodel.HomeScreenViewModel
 import com.molokosoft.decisionengine.theme.DecisionBlueLight
 
+private const val HOME_GREETING_DELAY_MS = 400L
+private const val HOME_GREETING_LINE_ENTER_MS = 280
+private const val HOME_GREETING_LINE_GAP_MS = 180L
+
 @Composable
 fun Home(
     modifier: Modifier = Modifier,
@@ -65,16 +78,23 @@ fun Home(
     homeScreenViewModel: HomeScreenViewModel,
     showMotivationalQuote: Boolean = false
 ){
+    val overview = homeScreenViewModel.decisionOverview.collectAsState().value
+    if (overview == null) {
+        Box(
+            modifier = modifier.fillMaxSize().background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Loading…", color = Color.Black)
+        }
+        return
+    }
+
     val typography = LocalAppTypography.current
     val verticalScroll = rememberScrollState()
 
     val restoreKey by remember { mutableStateOf(homeScreenViewModel.apiKey()) }
     val article by homeScreenViewModel.article.collectAsState()
-    val decisionHistory by homeScreenViewModel.historyItems.collectAsState()
     val username by homeScreenViewModel.username.collectAsState()
-    val averageConfidence by homeScreenViewModel.averageConfidence.collectAsState()
-    val amountOfDecisions by homeScreenViewModel.amountOfDecisions.collectAsState()
-    val averageOptionsPerDecision by homeScreenViewModel.averageOptionsPerDecision.collectAsState()
     var motivationalQuote by remember { mutableStateOf("" to "") }
 
     var showUsernameEntryBox by remember { mutableStateOf(false) }
@@ -166,21 +186,9 @@ fun Home(
             horizontalArrangement = Arrangement.Center
         ) {
             Column(
-                modifier = Modifier
-                    .weight(3f)
+                modifier = Modifier.weight(3f)
             ) {
-                Text(
-                    text = greetingText,
-                    fontSize = typography.titleLarge.fontSize,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.Black,
-                    textAlign = TextAlign.Start,
-                    softWrap = true,
-                    maxLines = 3,
-                    lineHeight = 28.sp,
-                    modifier = Modifier
-                        .padding(bottom = 2.dp)
-                )
+                HomeGreeting(text = greetingText)
 
                 Spacer(
                     modifier = Modifier
@@ -233,31 +241,18 @@ fun Home(
             }
         }
 
-        Spacer(
-            modifier = Modifier
-                .weight(1f)
-        )
-
-        NewDecisionButton(
-            onClicked = {
-                onClicked()
-            }
-        )
+        NewDecisionButton(onClicked = onClicked)
 
         Spacer(
             modifier = Modifier
                 .height(8.dp)
         )
 
-        if (decisionHistory.isNotEmpty()) {
+        if (overview.recentDecisions.isNotEmpty()) {
             RecentDecisionsSection(
-                decisions = decisionHistory.first().decisions,
-                onViewAllClicked = {
-                    onViewHistoryRequested()
-                },
-                onShowOldDecisionClicked = { oldDecision ->
-                    onShowOldDecisionClicked(oldDecision)
-                }
+                decisions = overview.recentDecisions,
+                onViewAllClicked = onViewHistoryRequested,
+                onShowOldDecisionClicked = onShowOldDecisionClicked
             )
         }
 
@@ -280,11 +275,11 @@ fun Home(
         )
 
         YourDecisionJourneySection(
-            averageConfidence = averageConfidence,
-            amountOfDecisions = amountOfDecisions,
-            averageOptionsPerDecision = averageOptionsPerDecision
+            averageConfidence = overview.averageConfidence,
+            amountOfDecisions = overview.amountOfDecisions,
+            averageOptionsPerDecision = overview.averageOptionsPerDecision
         )
-        
+
         Spacer(
             modifier = Modifier
                 .height(8.dp)
@@ -344,4 +339,62 @@ fun Home(
 
         return
     }
+}
+
+@Composable
+private fun HomeGreeting(text: String) {
+    val typography = LocalAppTypography.current
+    var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    val lineCount = layout?.lineCount ?: 0
+    val lineProgress = remember(text) { Animatable(0f) }
+    var revealStarted by remember(text) { mutableStateOf(false) }
+
+    LaunchedEffect(text, lineCount) {
+        if (lineCount == 0) return@LaunchedEffect
+
+        val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        revealStarted = false
+        lineProgress.snapTo(0f)
+        delay(HOME_GREETING_DELAY_MS)
+        revealStarted = true
+        for (line in 1..lineCount) {
+            lineProgress.animateTo(line.toFloat(), tween(HOME_GREETING_LINE_ENTER_MS))
+            if (line < lineCount) {
+                delay((HOME_GREETING_LINE_GAP_MS * durationScale).toLong())
+            }
+        }
+    }
+
+    Text(
+        text = text,
+        fontSize = typography.titleLarge.fontSize,
+        fontWeight = FontWeight.SemiBold,
+        color = Color.Black,
+        textAlign = TextAlign.Start,
+        maxLines = 3,
+        lineHeight = 34.sp,
+        onTextLayout = { layout = it },
+        modifier = Modifier
+            .then(if (revealStarted) Modifier else Modifier.clearAndSetSemantics {})
+            .padding(bottom = 2.dp)
+            .drawWithContent {
+                val textLayout = layout ?: return@drawWithContent
+                val progress = lineProgress.value
+                if (progress >= textLayout.lineCount) {
+                    drawContent()
+                    return@drawWithContent
+                }
+
+                // Draw the measured lines in separate clips so wrapping and height stay fixed.
+                for (line in 0 until textLayout.lineCount) {
+                    val fraction = (progress - line).coerceIn(0f, 1f)
+                    if (fraction == 0f) break
+                    clipRect(top = textLayout.getLineTop(line), bottom = textLayout.getLineBottom(line)) {
+                        translate(left = -size.width * (1f - fraction)) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+                }
+            }
+    )
 }

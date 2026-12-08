@@ -605,17 +605,19 @@ internal fun contributionColor(percentage: Float): Color {
     }
 }
 
-private val criterionRowColorPool = listOf(
-    Color(0xFFE48181),
-    Color(0xFFE4C381),
-    Color(0xFFC3E481),
-    Color(0xFF81E481),
-    Color(0xFF81E4C3),
-    Color(0xFF81C3E4),
-    Color(0xFF8181E4),
-    Color(0xFFC381E4),
-    Color(0xFFE481C3)
-)
+private fun criterionRowColor(index: Int, count: Int): Color {
+    val progress = if (count <= 1) 0f else index.toFloat() / (count - 1)
+    val green = Color(0xFFA8D5A2)
+    val warmMidpoint = Color(0xFFEBD18F)
+    val mutedRed = Color(0xFFE49893)
+    val position = progress.coerceIn(0f, 1f)
+
+    return if (position <= 0.5f) {
+        lerp(green, warmMidpoint, position * 2f)
+    } else {
+        lerp(warmMidpoint, mutedRed, (position - 0.5f) * 2f)
+    }
+}
 
 @Composable
 internal fun OptionAnalysisCard(
@@ -627,11 +629,6 @@ internal fun OptionAnalysisCard(
     val cardShape = RoundedCornerShape(24.dp)
     val confidence = optionAnalysis.weightedScoreAsPercentage().coerceIn(0, 100)
     val confidenceColor = contributionColor(confidence.toFloat())
-    val criterionColors = remember(optionAnalysis.analyses) {
-        val shuffledColors = criterionRowColorPool.shuffled()
-        List(optionAnalysis.analyses.size) { shuffledColors[it % shuffledColors.size] }
-    }
-
     val cardModifier = if (showSurface) {
         Modifier
             .fillMaxWidth()
@@ -694,7 +691,7 @@ internal fun OptionAnalysisCard(
         optionAnalysis.analyses.forEachIndexed { index, criterion ->
             val percentage = criterion.percentage.coerceIn(0.0, 100.0).roundToInt()
             val barColor = contributionColor(percentage.toFloat())
-            val rowColor = criterionColors[index]
+            val rowColor = criterionRowColor(index, optionAnalysis.analyses.size)
             val barShape = RoundedCornerShape(12.dp)
 
             Column(

@@ -1,42 +1,41 @@
 package com.molokosoft.decisionengine.welcomescreen
 
-import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.draw.alpha
+import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 import com.molokosoft.decisionengine.theme.DecisionBlue
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 import kotlinx.coroutines.delay
@@ -45,6 +44,27 @@ import kotlinx.coroutines.flow.first
 
 @Composable
 fun WelcomeScreen(
+    modifier: Modifier = Modifier,
+    onContinueClicked: () -> Unit
+) {
+    WelcomeScreenContent(
+        titleIntro = "Welcome to",
+        title = "Decision",
+        titleAccent = "Engine",
+        description = "No more overthinking.",
+        buttonText = "Get Started",
+        modifier = modifier,
+        onContinueClicked = onContinueClicked
+    )
+}
+
+@Composable
+internal fun WelcomeScreenContent(
+    title: String,
+    titleAccent: String,
+    description: String,
+    buttonText: String,
+    titleIntro: String? = null,
     modifier: Modifier = Modifier,
     onContinueClicked: () -> Unit
 ) {
@@ -104,7 +124,10 @@ fun WelcomeScreen(
         )
 
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState(), enabled = showButton)
+                .heightIn(min = maxHeight),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -127,13 +150,16 @@ fun WelcomeScreen(
 
             Text(
                 text = buildAnnotatedString {
-                    withStyle(
-                        style = SpanStyle(
-                            fontSize = typography.titleLarge.fontSize * 1.25f,
-                            color = Color.Black
-                        )
-                    ) {
-                        append("Welcome to\n")
+                    if (!titleIntro.isNullOrBlank()) {
+                        withStyle(
+                            style = SpanStyle(
+                                fontSize = typography.titleLarge.fontSize * 1.25f,
+                                color = Color.Black
+                            )
+                        ) {
+                            append(titleIntro)
+                            append("\n")
+                        }
                     }
 
                     withStyle(
@@ -143,7 +169,7 @@ fun WelcomeScreen(
                             color = Color.Black
                         )
                     ) {
-                        append("Decision")
+                        append(title)
                     }
 
                     withStyle(
@@ -153,13 +179,14 @@ fun WelcomeScreen(
                             color = DecisionBlue
                         )
                     ) {
-                        append("Engine")
+                        append(titleAccent)
                     }
                 },
                 textAlign = TextAlign.Center,
                 lineHeight = 40.sp,
                 modifier = Modifier
                     .alpha(welcomeAlpha)
+                    .padding(horizontal = 16.dp)
             )
 
             Spacer(
@@ -168,12 +195,13 @@ fun WelcomeScreen(
             )
 
             Text(
-                text = "No more overthinking.",
+                text = description,
                 textAlign = TextAlign.Center,
                 fontSize = typography.titleMedium.fontSize,
                 color = Color.Black,
                 modifier = Modifier
                     .alpha(welcomeAlpha)
+                    .padding(horizontal = 16.dp)
             )
 
             Spacer(
@@ -186,43 +214,13 @@ fun WelcomeScreen(
                     .weight(1f)
             )
 
-            Box(
-                modifier = Modifier
-                    .alpha(buttonAlpha)
-                    .height(64.dp)
-                    .fillMaxWidth(0.75f)
-                    .border(
-                        width = 1.dp,
-                        color = DecisionBlue,
-                        shape = RoundedCornerShape(64.dp)
-                    )
-                    .background(
-                        color = DecisionBlue,
-                        shape = RoundedCornerShape(64.dp)
-                    )
-                    .clickable {
-                        onContinueClicked()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Get Started",
-                    textAlign = TextAlign.Center,
-                    color = Color.White
-                )
-            }
-
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
-
-            Text( //leerer Text, damit der Abstand des Buttons gleich ist wie bei anderen Screens
-                text = "",
-                textAlign = TextAlign.Center,
-                color = Color.Black,
-                fontSize = typography.titleSmall.fontSize,
-                textDecoration = TextDecoration.Underline,
+            ActionButtonWithSecondaryText(
+                actionText = buttonText,
+                onAction = onContinueClicked,
+                secondaryText = "",
+                onSecondaryAction = null,
+                actionEnabled = showButton,
+                modifier = Modifier.alpha(buttonAlpha)
             )
 
             Spacer(
