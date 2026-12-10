@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.molokosoft.decisionengine.R
+import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
 import com.molokosoft.decisionengine.network.backend.model.dto.decision.DecisionAnalysisResult
 
 import com.molokosoft.decisionengine.repositories.model.OptionAnalysis
@@ -622,8 +622,7 @@ private fun criterionRowColor(index: Int, count: Int): Color {
 @Composable
 internal fun OptionAnalysisCard(
     optionAnalysis: OptionAnalysis,
-    showSurface: Boolean = true,
-    showLogo: Boolean = true
+    showSurface: Boolean = true
 ) {
     val typography = LocalAppTypography.current
     val cardShape = RoundedCornerShape(24.dp)
@@ -645,18 +644,6 @@ internal fun OptionAnalysisCard(
         modifier = cardModifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (showLogo) {
-            Image(
-                painter = painterResource(R.drawable.decisionenginelogonew),
-                contentDescription = "DecisionEngine",
-                modifier = Modifier
-                    .fillMaxWidth(0.25f)
-                    .aspectRatio(1f)
-                    .border(1.dp, DecisionBlue, CircleShape)
-                    .padding(6.dp)
-            )
-        }
-
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
@@ -780,56 +767,55 @@ fun ScoreBreakdownScreen(
             .fillMaxSize()
             .background(Color.White)
     ){
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .verticalScroll(verticalScroll)
-                .fillMaxWidth()
-                .padding(bottom = 96.dp)
-
-        ){
-            Spacer(
+        Column(modifier = Modifier.fillMaxSize()) {
+            DecisionEngineLogo()
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .height(32.dp)
-            )
+                    .weight(1f)
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(verticalScroll)
+                    .fillMaxWidth()
+                    .padding(bottom = 96.dp)
+            ) {
 
-            Text(
-                text = "Score Breakdown",
-                textAlign = TextAlign.Center,
-                fontSize = typography.titleLarge.fontSize,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.Black,
-                lineHeight = 32.sp
-            )
-
-            Text(
-                text = "See how each option performs across your criteria.",
-                textAlign = TextAlign.Center,
-                fontSize = typography.titleSmall.fontSize,
-                color = Color.Black,
-                lineHeight = 16.sp
-            )
-
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
-
-            optionAnalyses.forEach { optionAnalysis ->
-                OptionAnalysisCard(optionAnalysis)
-            }
-
-            if (decisionAnalysisResult != null)
-                KeyInsightCard(
-                    iconResource = R.drawable.eye_foreground,
-                    keyInsightText = decisionAnalysisResult.whyItStandsOut
+                Text(
+                    text = "Score Breakdown",
+                    textAlign = TextAlign.Center,
+                    fontSize = typography.titleLarge.fontSize,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.Black,
+                    lineHeight = 32.sp
                 )
 
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
+                Text(
+                    text = "See how each option performs across your criteria.",
+                    textAlign = TextAlign.Center,
+                    fontSize = typography.titleSmall.fontSize,
+                    color = Color.Black,
+                    lineHeight = 16.sp
+                )
+
+                Spacer(
+                    modifier = Modifier
+                        .height(16.dp)
+                )
+
+                optionAnalyses.forEach { optionAnalysis ->
+                    OptionAnalysisCard(optionAnalysis)
+                }
+
+                if (decisionAnalysisResult != null)
+                    KeyInsightCard(
+                        iconResource = R.drawable.eye_foreground,
+                        keyInsightText = decisionAnalysisResult.whyItStandsOut
+                    )
+
+                Spacer(
+                    modifier = Modifier
+                        .height(16.dp)
+                )
+            }
         }
 
         AnimatedVisibility(

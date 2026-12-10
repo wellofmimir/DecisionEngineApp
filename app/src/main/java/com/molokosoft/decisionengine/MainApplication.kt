@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
+import com.molokosoft.decisionengine.commonuielements.LocalDecisionEngineLogoOuterTopPadding
 import com.molokosoft.decisionengine.decisionresultscreen.DecisionResultScreen
 import com.molokosoft.decisionengine.homescreen.Home
 import com.molokosoft.decisionengine.homescreen.navigation.NavigationBar
@@ -93,138 +95,142 @@ fun MainApplication(
         }
     ) { innerPadding ->
 
-        when (navigationItem) {
-            NavigationItem.HOME -> Home(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(innerPadding),
-                onClicked = {
-                    Log.d("DecisionEngine", "resetDraft() in onClicked() HomeScreen")
-                    newDecisionViewModel.resetDraft()
-                    navigationItem = NavigationItem.NEW_DECISION
-                },
-                onViewHistoryRequested = {
-                    navigationItem = NavigationItem.HISTORY
-                },
-                onSettingsHistoryClicked = {
-                    navigationItem = NavigationItem.SETTINGS
-                },
-                onShowOldDecisionClicked = { oldDecision ->
-                    scope.launch {
-                        newDecisionViewModel.setDraftToOldDecision(oldDecision.decision.id)
-                        navigationItem = NavigationItem.SEE_DECISION
-                    }
-                },
-                homeScreenViewModel = homeScreenViewModel,
-                showMotivationalQuote = showMotivationalQuote
-            )
-
-            NavigationItem.NEW_DECISION -> {
-                EnterDecisionScreen(
-                    newDecisionViewModel = newDecisionViewModel,
-                    productInformation = subscriptionProducts,
+        CompositionLocalProvider(
+            LocalDecisionEngineLogoOuterTopPadding provides innerPadding.calculateTopPadding()
+        ) {
+            when (navigationItem) {
+                NavigationItem.HOME -> Home(
                     modifier = Modifier
                         .fillMaxHeight()
                         .padding(innerPadding),
-                    onBackClicked = {
-                        navigationItem = NavigationItem.HOME
+                    onClicked = {
+                        Log.d("DecisionEngine", "resetDraft() in onClicked() HomeScreen")
+                        newDecisionViewModel.resetDraft()
+                        navigationItem = NavigationItem.NEW_DECISION
                     },
-                    onContinueClicked = { errorType, productType ->
+                    onViewHistoryRequested = {
+                        navigationItem = NavigationItem.HISTORY
+                    },
+                    onSettingsHistoryClicked = {
+                        navigationItem = NavigationItem.SETTINGS
+                    },
+                    onShowOldDecisionClicked = { oldDecision ->
+                        scope.launch {
+                            newDecisionViewModel.setDraftToOldDecision(oldDecision.decision.id)
+                            navigationItem = NavigationItem.SEE_DECISION
+                        }
+                    },
+                    homeScreenViewModel = homeScreenViewModel,
+                    showMotivationalQuote = showMotivationalQuote
+                )
 
-                        when (errorType) {
-                            ErrorCodes.SUCCESS -> {
-                                navigationItem = NavigationItem.SEE_DECISION
-                            }
+                NavigationItem.NEW_DECISION -> {
+                    EnterDecisionScreen(
+                        newDecisionViewModel = newDecisionViewModel,
+                        productInformation = subscriptionProducts,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(innerPadding),
+                        onBackClicked = {
+                            navigationItem = NavigationItem.HOME
+                        },
+                        onContinueClicked = { errorType, productType ->
 
-                            ErrorCodes.NO_MORE_USAGES -> {
-                                newDecisionViewModel.startBillingProcess(
-                                    productType = productType,
-                                    activity = activity,
-                                    onSuccess = {
-                                        scope.launch {
-                                            newDecisionViewModel.onComparisonCompleted()
-                                            navigationItem = NavigationItem.SEE_DECISION
+                            when (errorType) {
+                                ErrorCodes.SUCCESS -> {
+                                    navigationItem = NavigationItem.SEE_DECISION
+                                }
+
+                                ErrorCodes.NO_MORE_USAGES -> {
+                                    newDecisionViewModel.startBillingProcess(
+                                        productType = productType,
+                                        activity = activity,
+                                        onSuccess = {
+                                            scope.launch {
+                                                newDecisionViewModel.onComparisonCompleted()
+                                                navigationItem = NavigationItem.SEE_DECISION
+                                            }
+                                        },
+                                        onFailure = {
+                                            navigationItem = NavigationItem.HOME
                                         }
-                                    },
-                                    onFailure = {
-                                        navigationItem = NavigationItem.HOME
-                                    }
-                                )
+                                    )
+                                }
                             }
+                        }
+                    )
+                }
+
+                NavigationItem.HISTORY -> DecisionHistoryScreen(
+                    decisionHistoryViewModel = decisionHistoryViewModel,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(innerPadding),
+                    onSettingsHistoryClicked = {
+                        navigationItem = NavigationItem.SETTINGS
+                    },
+                    onShowOldDecision = { oldDecision ->
+                        scope.launch {
+                            newDecisionViewModel.setDraftToOldDecision(oldDecision.decision.id)
+                            navigationItem = NavigationItem.SEE_DECISION
                         }
                     }
                 )
-            }
 
-            NavigationItem.HISTORY -> DecisionHistoryScreen(
-                decisionHistoryViewModel = decisionHistoryViewModel,
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(innerPadding),
-                onSettingsHistoryClicked = {
-                    navigationItem = NavigationItem.SETTINGS
-                },
-                onShowOldDecision = { oldDecision ->
-                    scope.launch {
-                        newDecisionViewModel.setDraftToOldDecision(oldDecision.decision.id)
-                        navigationItem = NavigationItem.SEE_DECISION
-                    }
+                NavigationItem.SEE_DECISION -> {
+                    DecisionResultScreen(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(innerPadding),
+                        decisionAnalysisResult = decisionDraft.decisionAnalysisResult,
+                        optionAnalyses = decisionDraft.optionAnalyses,
+                        onContinueClicked = {
+                            navigationItem = NavigationItem.PAYWALL
+                        }
+                    )
                 }
-            )
 
-            NavigationItem.SEE_DECISION -> {
-                DecisionResultScreen(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(innerPadding),
-                    decisionAnalysisResult = decisionDraft.decisionAnalysisResult,
-                    optionAnalyses = decisionDraft.optionAnalyses,
-                    onContinueClicked = {
-                        navigationItem = NavigationItem.PAYWALL
-                    }
-                )
-            }
+                NavigationItem.SETTINGS -> {
+                    SettingsScreen(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(innerPadding),
+                        settingsScreenViewModel = settingsScreenViewModel
+                    )
+                }
 
-            NavigationItem.SETTINGS -> {
-                SettingsScreen(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(innerPadding),
-                    settingsScreenViewModel = settingsScreenViewModel
-                )
-            }
+                NavigationItem.PAYWALL -> {
+                    PaywallScreen(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(innerPadding),
+                        newDecisionViewModel = newDecisionViewModel,
+                        productInformation = subscriptionProducts,
+                        onContinueClicked = { productType, eMail ->
 
-            NavigationItem.PAYWALL -> {
-                PaywallScreen(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(innerPadding),
-                    newDecisionViewModel = newDecisionViewModel,
-                    productInformation = subscriptionProducts,
-                    onContinueClicked = { productType, eMail ->
-
-                        newDecisionViewModel.startBillingProcess(
-                            productType = productType,
-                            activity = activity,
-                            onSuccess = {
-                                scope.launch {
-                                    newDecisionViewModel.onComparisonCompleted()
+                            newDecisionViewModel.startBillingProcess(
+                                productType = productType,
+                                activity = activity,
+                                onSuccess = {
+                                    scope.launch {
+                                        newDecisionViewModel.onComparisonCompleted()
+                                    }
+                                },
+                                onFailure = {
                                 }
-                            },
-                            onFailure = {
-                            }
-                        )
-                    },
-                    onBackClicked = {
-                        Log.d("DecisionEngine", "resetDraft() in onBackClicked() in PaywallScreen")
+                            )
+                        },
+                        onBackClicked = {
+                            Log.d("DecisionEngine", "resetDraft() in onBackClicked() in PaywallScreen")
 
-                        newDecisionViewModel.resetDraft()
-                        navigationItem = NavigationItem.HOME
-                    },
-                    onRestore = {
+                            newDecisionViewModel.resetDraft()
+                            navigationItem = NavigationItem.HOME
+                        },
+                        onRestore = {
 
-                    }
-                )
+                        }
+                    )
+                }
             }
         }
     }

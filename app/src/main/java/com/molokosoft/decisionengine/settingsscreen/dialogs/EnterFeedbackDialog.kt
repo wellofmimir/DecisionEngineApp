@@ -1,6 +1,5 @@
 package com.molokosoft.decisionengine.settingsscreen.dialogs
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,10 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -47,9 +46,8 @@ import com.molokosoft.decisionengine.theme.DecisionBlue
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
-import com.molokosoft.decisionengine.R
+import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
 import com.molokosoft.decisionengine.theme.DecisionBlueLight
 import kotlinx.coroutines.delay
 
@@ -173,24 +171,12 @@ fun EnterFeedbackDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.Top
                 ){
-                    Spacer(
-                        modifier = Modifier
-                            .height(16.dp)
-                    )
-
-                    Image(
-                        painter = painterResource(
-                            id = R.drawable.decisionenginelogonew
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxWidth(0.5f)
-                            .aspectRatio(1f)
-                    )
+                    DecisionEngineLogo()
 
                     Text(
                         text = "Tell us your thoughts!",
@@ -243,7 +229,7 @@ fun EnterFeedbackDialog(
                             unfocusedTextColor = Color.Black
                         ),
                         modifier = Modifier
-                            .fillMaxHeight(0.75f)
+                            .heightIn(min = 144.dp)
                             .fillMaxWidth(0.9f)
                             .shadow(
                                 elevation = 8.dp,

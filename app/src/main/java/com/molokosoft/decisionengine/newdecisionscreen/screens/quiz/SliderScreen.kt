@@ -5,9 +5,7 @@ import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSe
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,8 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -36,7 +32,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,11 +42,9 @@ import com.molokosoft.decisionengine.theme.DecisionBlueMediumLight
 
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 import kotlin.math.roundToInt
-import kotlin.random.Random
 
 @Composable
 fun SliderTile(
-    text: String,
     score: Float,
     onValueChange: (score: Float) -> Unit,
     minValue: Int = 1,
@@ -59,104 +52,11 @@ fun SliderTile(
     step: Int = 1,
     minLabel: String = "Not Important",
     maxLabel: String = "Very Important",
-    isVertical: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val typography =
         LocalAppTypography.current
 
-    if (isVertical) {
-        Column(
-            modifier = modifier
-                .height(256.dp)
-                .fillMaxWidth(0.9f)
-                .shadow(
-                    elevation = 2.dp,
-                    shape = RoundedCornerShape(4.dp)
-                )
-                .clip(RoundedCornerShape(4.dp))
-                .background(
-                    color = DecisionBlueLight,
-                    shape = RoundedCornerShape(4.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = DecisionBlueLight,
-                    shape = RoundedCornerShape(4.dp)
-                )
-                .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = maxValue.toString(),
-                    fontSize = typography.titleSmall.fontSize * 1.25f,
-                    color = Color.Black
-                )
-                Text(
-                    text = maxLabel,
-                    fontSize = typography.labelSmall.fontSize,
-                    color = Color.DarkGray
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                Slider(
-                    modifier = Modifier
-                        .width(160.dp)
-                        .rotate(270f),
-                    value = score,
-                    onValueChange = { value ->
-                        val snappedValue = if (step > 0) {
-                            minValue + ((value - minValue) / step).roundToInt() * step
-                        } else {
-                            value.roundToInt()
-                        }
-                        onValueChange(snappedValue.toFloat())
-                    },
-                    valueRange = minValue.toFloat()..maxValue.toFloat(),
-                    steps = if (step > 0) {
-                        ((maxValue - minValue) / step - 1).coerceAtLeast(0)
-                    } else 0,
-                    colors = SliderDefaults.colors(
-                        thumbColor = Color.Black,
-                        activeTrackColor = DecisionBlue,
-                        inactiveTrackColor = DecisionBlueMediumLight,
-                        activeTickColor = Color.Black,
-                        inactiveTickColor = Color.White
-                    )
-                )
-
-                Text(
-                    text = score.toInt().toString(),
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                    textAlign = TextAlign.Center,
-                    color = Color.Black,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = typography.titleSmall.fontSize * 1.75f
-                )
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = minValue.toString(),
-                    fontSize = typography.titleSmall.fontSize * 1.25f,
-                    color = Color.Black
-                )
-                Text(
-                    text = minLabel,
-                    fontSize = typography.labelSmall.fontSize,
-                    color = Color.DarkGray
-                )
-            }
-        }
-    } else {
     Row(
         modifier = modifier
             .height(96.dp)
@@ -294,7 +194,6 @@ fun SliderTile(
                 .width(8.dp)
         )
     }
-    }
 }
 
 @Composable
@@ -310,7 +209,6 @@ fun SliderScreen(
     modifier: Modifier = Modifier
 ) {
     val typography = LocalAppTypography.current
-    val isVertical = remember(question) { Random.nextBoolean() }
     var score by remember(minValue, maxValue, step) {
         mutableFloatStateOf(
             (minValue + (((maxValue - minValue) / 2f / step.coerceAtLeast(1)).roundToInt() * step.coerceAtLeast(1)))
@@ -337,7 +235,7 @@ fun SliderScreen(
 
         Spacer(
             modifier = Modifier
-                .height(if (isVertical) 16.dp else 64.dp)
+                .height(64.dp)
         )
 
         SliderTile(
@@ -345,7 +243,6 @@ fun SliderScreen(
                 .heightIn(128.dp, 256.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 2.dp),
-            text = question,
             score = score,
             onValueChange = { it ->
                 score = it
@@ -354,8 +251,7 @@ fun SliderScreen(
             maxValue = maxValue,
             step = step,
             minLabel = minLabel,
-            maxLabel = maxLabel,
-            isVertical = isVertical
+            maxLabel = maxLabel
         )
 
         Spacer(

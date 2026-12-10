@@ -120,8 +120,7 @@ fun OptionComparisonScreen(
 
                         OptionAnalysisCard(
                             optionAnalysis = optionAnalyses[page],
-                            showSurface = false,
-                            showLogo = false
+                            showSurface = false
                         )
                     }
                 }

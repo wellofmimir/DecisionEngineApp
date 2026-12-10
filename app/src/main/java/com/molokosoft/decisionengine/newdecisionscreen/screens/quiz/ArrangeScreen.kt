@@ -1,109 +1,74 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens.quiz
 
 import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
-import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
-
-import android.widget.Space
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
-
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
+import androidx.compose.ui.zIndex
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 import com.molokosoft.decisionengine.theme.DecisionBlue
 import com.molokosoft.decisionengine.theme.DecisionBlueLight
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 
 @Composable
-fun ArrangeTile(
+private fun ArrangeTile(
     text: String,
     rank: Int,
     isDragging: Boolean,
-    color: Color,
-    height: Dp,
     modifier: Modifier = Modifier
 ) {
     val typography = LocalAppTypography.current
+    val textColor = if (isDragging) Color.Black else Color.White
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
             .clip(RoundedCornerShape(12.dp))
-            .background(
-                color = if (isDragging) DecisionBlueLight else color,
-                shape = RoundedCornerShape(12.dp)
-            ),
+            .background(if (isDragging) DecisionBlueLight else DecisionBlue)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Spacer(
-            modifier = Modifier
-                .width(32.dp)
-        )
-
         Text(
             text = "$rank.",
-            textAlign = TextAlign.Left,
             fontSize = typography.titleSmall.fontSize * 1.1f,
-            color = if (isDragging) Color.Black else Color.White
+            color = textColor
         )
-
-        Spacer(
-            modifier = Modifier
-                .width(16.dp)
-        )
-
         Text(
-            modifier = Modifier
-                .weight(1f),
+            modifier = Modifier.weight(1f),
             text = text,
-            textAlign = TextAlign.Left,
             fontSize = typography.titleSmall.fontSize * 1.1f,
-            color = if (isDragging) Color.Black else Color.White
-        )
-
-        Spacer(
-            modifier = Modifier
-                .width(16.dp)
+            overflow = TextOverflow.Ellipsis,
+            color = textColor
         )
     }
 }
@@ -117,183 +82,119 @@ fun ArrangeScreen(
     modifier: Modifier = Modifier
 ) {
     val typography = LocalAppTypography.current
-    val verticalScroll = rememberScrollState()
-    val tileHeight = (300f / options.size.coerceAtLeast(1))
-        .coerceIn(44f, 72f)
-        .dp
-
-    val arrangedOptions = remember(options) { options.toMutableStateList() }
-    var draggedOffset by remember { mutableFloatStateOf(0f) }
-    var draggedItem by remember { mutableStateOf<String?>(null) }
-    val itemBounds = remember { mutableStateMapOf<String, Rect>() }
+    val arrangedOptions = remember(question, options) {
+        options.mapIndexed { index, label -> IndexedValue(index, label) }.toMutableStateList()
+    }
+    var draggedOffset by remember(question, options) { mutableFloatStateOf(0f) }
+    var draggedItemId by remember(question, options) { mutableStateOf<Int?>(null) }
+    val itemBounds = remember(question, options) { mutableStateMapOf<Int, Rect>() }
 
     Column(
-        modifier = modifier
-            .verticalScroll(verticalScroll)
-            .background(
-                color = Color.White
-            )
-            .fillMaxWidth(),
-        verticalArrangement = Arrangement.Top,
+        modifier = modifier.fillMaxSize().background(Color.White),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         DecisionEngineLogo()
 
         Text(
             text = question,
+            modifier = Modifier.padding(horizontal = 16.dp),
             textAlign = TextAlign.Center,
             fontSize = typography.titleMedium.fontSize,
             color = Color.Black
         )
-
-        Spacer(
-            modifier = Modifier
-                .height(16.dp)
-        )
-
         Text(
-            text = "Drag the items to rank your priorities.\n1 - Very Important; 4 - Less Important",
+            text = "Drag the items to rank your priorities, most important first.",
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
             textAlign = TextAlign.Center,
             fontSize = typography.titleSmall.fontSize,
             color = Color.Black
         )
 
-        Spacer(
-            modifier = Modifier
-                .height(32.dp)
-        )
-
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(
-                space = 2.dp,
-                alignment = Alignment.CenterVertically
-            )
+                .clipToBounds()
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            itemsIndexed(
-                items = arrangedOptions,
-                key = { _, item -> item }
-            ) { index, item ->
-
-                val isDragging = draggedItem == item
-
-                ArrangeTile(
-                    modifier = Modifier
-                        .onGloballyPositioned {
-                            itemBounds[item] = it.boundsInRoot()
-                        }
-                        .graphicsLayer {
-                            if (isDragging) {
-                                translationY = draggedOffset
-                                scaleX = 1.03f
-                                scaleY = 1.03f
-                                shadowElevation = 12.dp.toPx()
+            arrangedOptions.forEachIndexed { index, item ->
+                val itemId = item.index
+                val isDragging = draggedItemId == itemId
+                key(itemId) {
+                    ArrangeTile(
+                        modifier = Modifier
+                            .weight(1f)
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .onGloballyPositioned {
+                                itemBounds[itemId] = it.boundsInRoot()
                             }
-                        }
-                        .pointerInput(item) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    draggedItem = item
-                                    draggedOffset = 0f
-                                },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-
-                                    draggedOffset += dragAmount.y
-
-                                    val currentIndex = arrangedOptions.indexOf(item)
-
-                                    val currentBounds = itemBounds[item]
-                                        ?: return@detectDragGestures
-
-                                    val draggedCenter = currentBounds.center.y + draggedOffset
-
-                                    val targetIndex = when {
-                                        dragAmount.y > 0 && currentIndex < arrangedOptions.lastIndex ->
-                                            currentIndex + 1
-
-                                        dragAmount.y < 0 && currentIndex > 0 ->
-                                            currentIndex - 1
-
-                                        else -> -1
-                                    }
-
-                                    if (targetIndex == -1)
-                                        return@detectDragGestures
-
-                                    val targetItem = arrangedOptions[targetIndex]
-
-                                    val targetBounds = itemBounds[targetItem]
-                                            ?: return@detectDragGestures
-
-                                    val shouldSwap = when {
-                                        dragAmount.y > 0 ->
-                                            draggedCenter > targetBounds.center.y
-
-                                        dragAmount.y < 0 ->
-                                            draggedCenter < targetBounds.center.y
-
-                                        else -> false
-                                    }
-
-                                    if (shouldSwap) {
-                                        val slotDistance = currentBounds.height + with(density) {
-                                            12.dp.toPx()
-                                        }
-
-                                        val moved = arrangedOptions.removeAt(currentIndex)
-                                        arrangedOptions.add(targetIndex, moved)
-
-                                        draggedOffset += when {
-                                            dragAmount.y > 0 -> -slotDistance
-                                            else -> slotDistance
-                                        }
-                                    }
-                                },
-                                onDragEnd = {
-                                    draggedItem = null
-                                    draggedOffset = 0f
-                                },
-                                onDragCancel = {
-                                    draggedItem = null
-                                    draggedOffset = 0f
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    translationY = draggedOffset
+                                    scaleX = 1.1f
+                                    scaleY = 1.1f
+                                    shadowElevation = 12.dp.toPx()
                                 }
-                            )
-                        },
-                    text = item,
-                    rank = index + 1,
-                    isDragging = isDragging,
-                    color = when (index) {
-                        0 -> DecisionBlue
-                        1 -> DecisionBlue
-                        2 -> DecisionBlue
-                        3 -> DecisionBlue
-                        else -> DecisionBlue
-                    },
-                    height = tileHeight
-                )
+                            }
+                            .pointerInput(arrangedOptions, itemId) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        draggedItemId = itemId
+                                        draggedOffset = 0f
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        draggedOffset += dragAmount.y
+
+                                        val currentIndex = arrangedOptions.indexOf(item)
+                                        val currentBounds = itemBounds[itemId]
+                                            ?: return@detectDragGestures
+                                        val targetIndex = when {
+                                            dragAmount.y > 0 -> currentIndex + 1
+                                            dragAmount.y < 0 -> currentIndex - 1
+                                            else -> return@detectDragGestures
+                                        }
+                                        val targetItem = arrangedOptions.getOrNull(targetIndex)
+                                            ?: return@detectDragGestures
+                                        val targetBounds = itemBounds[targetItem.index]
+                                            ?: return@detectDragGestures
+                                        val slotDistance = targetBounds.center.y - currentBounds.center.y
+                                        val shouldSwap = when {
+                                            dragAmount.y > 0 -> draggedOffset > slotDistance
+                                            else -> draggedOffset < slotDistance
+                                        }
+
+                                        if (shouldSwap) {
+                                            val moved = arrangedOptions.removeAt(currentIndex)
+                                            arrangedOptions.add(targetIndex, moved)
+                                            draggedOffset -= slotDistance
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        draggedItemId = null
+                                        draggedOffset = 0f
+                                    },
+                                    onDragCancel = {
+                                        draggedItemId = null
+                                        draggedOffset = 0f
+                                    }
+                                )
+                            },
+                        text = item.value,
+                        rank = index + 1,
+                        isDragging = isDragging
+                    )
+                }
             }
         }
 
-        Spacer(
-            modifier = Modifier
-                .height(16.dp)
-        )
-
         ActionButtonWithSecondaryText(
             actionText = "Done",
-            onAction = { onNextClicked(arrangedOptions.toList()) },
+            onAction = { onNextClicked(arrangedOptions.map { it.value }) },
             secondaryText = "Back",
-            onSecondaryAction = onBackClicked
-        )
-
-        Spacer(
-            modifier = Modifier
-                .height(16.dp)
+            onSecondaryAction = onBackClicked,
+            modifier = Modifier.padding(bottom = 16.dp)
         )
     }
 }

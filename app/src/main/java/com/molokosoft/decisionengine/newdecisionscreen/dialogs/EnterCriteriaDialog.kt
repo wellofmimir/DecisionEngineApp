@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -51,14 +52,28 @@ import com.molokosoft.decisionengine.theme.DecisionBlueLight
 @Composable
 fun EnterCriterionDialog(
     modifier: Modifier = Modifier,
+    existingCriterionNames: List<String> = emptyList(),
     onCriterionEntered: (name: String, importance: Int) -> Unit,
     onDismissRequest: () -> Unit
 ){
     val typography = LocalAppTypography.current
     val focusManager = LocalFocusManager.current
 
-    var criteriaName by remember { mutableStateOf("") }
+    var criteriaName by rememberSaveable { mutableStateOf("") }
+    var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var score by remember { mutableFloatStateOf(5f) }
+    val submitCriterion: () -> Unit = {
+        val name = criteriaName.trim()
+        nameError = when {
+            name.isEmpty() -> "Enter a criterion name."
+            existingCriterionNames.any { it.trim().equals(name, ignoreCase = true) } ->
+                "You already have a criterion with this name."
+            else -> null
+        }
+        if (nameError == null) {
+            onCriterionEntered(name, score.toInt())
+        }
+    }
 
     Dialog(
         onDismissRequest = {
@@ -119,6 +134,14 @@ fun EnterCriterionDialog(
                     value = criteriaName,
                     onValueChange = {
                         criteriaName = it
+                        nameError = null
+                    },
+                    singleLine = true,
+                    isError = nameError != null,
+                    supportingText = if (nameError != null) {
+                        { Text(nameError.orEmpty()) }
+                    } else {
+                        null
                     },
                     textStyle = LocalTextStyle.current.copy(
                         textAlign = TextAlign.Center
@@ -241,9 +264,7 @@ fun EnterCriterionDialog(
                             color = DecisionBlue,
                             shape = RoundedCornerShape(64.dp)
                         )
-                        .clickable() {
-                            onCriterionEntered(criteriaName, score.toInt())
-                        },
+                        .clickable(onClick = submitCriterion),
                     contentAlignment = Alignment.Center
                 ){
                     Text(

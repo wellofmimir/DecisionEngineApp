@@ -49,15 +49,18 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
+import java.util.UUID
 import kotlin.String
 
 sealed interface QuizGenerationState {
     data object Generating : QuizGenerationState
-    data object EvaluatingTextAnswer : QuizGenerationState
+    data class EvaluatingTextAnswer(val progress: QuizProgress) : QuizGenerationState
     data class Ready(val response: QuizResponse) : QuizGenerationState
-    data class Question(val question: QuizQuestion) : QuizGenerationState
+    data class Question(val question: QuizQuestion, val progress: QuizProgress) : QuizGenerationState
     data object Completed : QuizGenerationState
 }
+
+data class QuizProgress(val questionIndex: Int, val questionCount: Int)
 
 data class QuizEvaluationData(
     val criteria: List<QuizCriterion>
@@ -122,11 +125,18 @@ class NewDecisionViewModel(
     val quizGenerationState: StateFlow<QuizGenerationState> =
         combine(draft, _quizQuestionIndex, _isEvaluatingTextAnswer) { currentDraft, quizQuestionIndex, isEvaluatingTextAnswer ->
             currentDraft.quiz?.let { quiz ->
+                val questions = quiz.result.questions
                 when {
-                    isEvaluatingTextAnswer -> QuizGenerationState.EvaluatingTextAnswer
                     quizQuestionIndex == null -> QuizGenerationState.Ready(quiz)
-                    quizQuestionIndex < quiz.result.questions.size ->
-                        QuizGenerationState.Question(quiz.result.questions[quizQuestionIndex])
+                    isEvaluatingTextAnswer && questions.isNotEmpty() ->
+                        QuizGenerationState.EvaluatingTextAnswer(
+                            QuizProgress(quizQuestionIndex.coerceAtMost(questions.lastIndex), questions.size)
+                        )
+                    quizQuestionIndex in questions.indices ->
+                        QuizGenerationState.Question(
+                            questions[quizQuestionIndex],
+                            QuizProgress(quizQuestionIndex, questions.size)
+                        )
                     else -> QuizGenerationState.Completed
                 }
             } ?: QuizGenerationState.Generating
@@ -455,27 +465,30 @@ class NewDecisionViewModel(
     }
 
     fun setDecisionType(yesOrNoDecision: Boolean) {
-        _draft.update {
-            it.copy(
-                yesOrNoDecision =
-                    yesOrNoDecision,
+        _draft.update { currentDraft ->
+            val options = when {
+                yesOrNoDecision -> listOf("Yes", "No").map { name ->
+                    currentDraft.options.firstOrNull { it.name == name }
+                        ?: Option(name = name, reversibility = 5)
+                }
+                currentDraft.yesOrNoDecision -> emptyList()
+                else -> currentDraft.options.filterNot { it.name == "Default" }
+            }
+
+            currentDraft.copy(
+                yesOrNoDecision = yesOrNoDecision,
                 criteria = if (yesOrNoDecision) {
-                    it.criteriaSuggestions.map { suggestion ->
+                    currentDraft.criteriaSuggestions.map { suggestion ->
                         Criterion(name = suggestion.name, importance = 5)
                     }
                 } else {
                     emptyList()
-                }
+                },
+                options = options
             )
         }
-
-        if (yesOrNoDecision) {
-            setOption(Option(name = "Yes", reversibility = 5))
-            setOption(Option(name = "No", reversibility = 5))
-        }
-
-        deleteOption("Default")
     }
+
     fun setOption(option: Option) {
         _draft.update {
             it.copy(
@@ -754,6 +767,22 @@ class NewDecisionViewModel(
         return quiz.criteria.map { criterion ->
             criterion.copy(initialWeight = (weights[criterion.id] ?: criterion.initialWeight).coerceIn(1, 10))
         }.also { _calculatedQuizCriteria.value = it }
+    }
+
+    fun addQuizCriterion(name: String, importance: Int) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) return
+
+        val criterion = QuizCriterion(
+            id = UUID.randomUUID().toString(),
+            name = trimmedName,
+            description = "",
+            initialWeight = importance.coerceIn(1, 10)
+        )
+        _calculatedQuizCriteria.update { currentCriteria ->
+            val existingCriteria = currentCriteria ?: _draft.value.quiz?.result?.criteria.orEmpty()
+            existingCriteria + criterion
+        }
     }
 
     fun applyQuizCriteriaToDraft(criteria: List<QuizCriterion>) {

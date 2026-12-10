@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
 import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
+import com.molokosoft.decisionengine.commonuielements.decisionEngineLogoSize
+import com.molokosoft.decisionengine.commonuielements.decisionEngineLogoTopPadding
 import com.molokosoft.decisionengine.theme.DecisionBlue
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 import kotlinx.coroutines.delay
@@ -115,25 +117,23 @@ internal fun WelcomeScreenContent(
                 color = Color.White
             )
     ) {
-        val logoSize = LocalConfiguration.current.screenWidthDp.dp * 0.5f
-        val centeredLogoTopSpace = ((maxHeight - logoSize) / 2f - 64.dp).coerceAtLeast(0.dp)
-        val logoHeight by animateDpAsState(
+        val logoSize = decisionEngineLogoSize()
+        val logoTopPadding = decisionEngineLogoTopPadding()
+        val centeredLogoTopSpace = ((maxHeight - logoSize) / 2f - logoTopPadding).coerceAtLeast(0.dp)
+        val logoOffset by animateDpAsState(
             targetValue = if (shiftLogo) 0.dp else centeredLogoTopSpace,
             animationSpec = tween(3000),
             label = ""
         )
 
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState(), enabled = showButton)
-                .heightIn(min = maxHeight),
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(
                 modifier = Modifier
-                    .height(logoHeight)
+                    .height(logoOffset)
             )
 
             DecisionEngineLogo(
@@ -143,90 +143,98 @@ internal fun WelcomeScreenContent(
                 onCompassAligned = { compassAlignedNorth = true }
             )
 
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
-
-            Text(
-                text = buildAnnotatedString {
-                    if (!titleIntro.isNullOrBlank()) {
-                        withStyle(
-                            style = SpanStyle(
-                                fontSize = typography.titleLarge.fontSize * 1.25f,
-                                color = Color.Black
-                            )
-                        ) {
-                            append(titleIntro)
-                            append("\n")
-                        }
-                    }
-
-                    withStyle(
-                        style = SpanStyle(
-                            fontSize = typography.titleLarge.fontSize * 1.5f,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.Black
-                        )
-                    ) {
-                        append(title)
-                    }
-
-                    withStyle(
-                        style = SpanStyle(
-                            fontSize = typography.titleLarge.fontSize * 1.5f,
-                            fontWeight = FontWeight.SemiBold,
-                            color = DecisionBlue
-                        )
-                    ) {
-                        append(titleAccent)
-                    }
-                },
-                textAlign = TextAlign.Center,
-                lineHeight = 40.sp,
-                modifier = Modifier
-                    .alpha(welcomeAlpha)
-                    .padding(horizontal = 16.dp)
-            )
-
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
-
-            Text(
-                text = description,
-                textAlign = TextAlign.Center,
-                fontSize = typography.titleMedium.fontSize,
-                color = Color.Black,
-                modifier = Modifier
-                    .alpha(welcomeAlpha)
-                    .padding(horizontal = 16.dp)
-            )
-
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
-
-            Spacer(
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
-            )
+                    .fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState(), enabled = showButton)
+                        .heightIn(min = maxHeight),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(modifier = Modifier.height(16.dp))
 
-            ActionButtonWithSecondaryText(
-                actionText = buttonText,
-                onAction = onContinueClicked,
-                secondaryText = "",
-                onSecondaryAction = null,
-                actionEnabled = showButton,
-                modifier = Modifier.alpha(buttonAlpha)
-            )
+                    Text(
+                        text = buildAnnotatedString {
+                            if (!titleIntro.isNullOrBlank()) {
+                                withStyle(
+                                    style = SpanStyle(
+                                        fontSize = typography.titleLarge.fontSize * 1.25f,
+                                        color = Color.Black
+                                    )
+                                ) {
+                                    append(titleIntro)
+                                    append("\n")
+                                }
+                            }
 
-            Spacer(
-                modifier = Modifier
-                    .height(16.dp)
-            )
+                            withStyle(
+                                style = SpanStyle(
+                                    fontSize = typography.titleLarge.fontSize * 1.5f,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.Black
+                                )
+                            ) {
+                                append(title)
+                            }
+
+                            withStyle(
+                                style = SpanStyle(
+                                    fontSize = typography.titleLarge.fontSize * 1.5f,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DecisionBlue
+                                )
+                            ) {
+                                append(titleAccent)
+                            }
+                        },
+                        textAlign = TextAlign.Center,
+                        lineHeight = 40.sp,
+                        modifier = Modifier
+                            .alpha(welcomeAlpha)
+                            .padding(horizontal = 16.dp)
+                    )
+
+                    Spacer(
+                        modifier = Modifier
+                            .height(16.dp)
+                    )
+
+                    Text(
+                        text = description,
+                        textAlign = TextAlign.Center,
+                        fontSize = typography.titleMedium.fontSize,
+                        color = Color.Black,
+                        modifier = Modifier
+                            .alpha(welcomeAlpha)
+                            .padding(horizontal = 16.dp)
+                    )
+
+                    Spacer(
+                        modifier = Modifier
+                            .height(16.dp)
+                    )
+
+                    Spacer(
+                        modifier = Modifier
+                            .weight(1f)
+                    )
+
+                    ActionButtonWithSecondaryText(
+                        actionText = buttonText,
+                        onAction = onContinueClicked,
+                        secondaryText = "",
+                        onSecondaryAction = null,
+                        actionEnabled = showButton,
+                        modifier = Modifier.alpha(buttonAlpha)
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
         }
     }
 }

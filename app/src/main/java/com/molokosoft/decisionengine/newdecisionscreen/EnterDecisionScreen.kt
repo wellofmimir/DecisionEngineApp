@@ -39,6 +39,7 @@ import com.molokosoft.decisionengine.newdecisionscreen.screens.NotAllowedScreen
 import com.molokosoft.decisionengine.newdecisionscreen.screens.AnalysisErrorScreen
 import com.molokosoft.decisionengine.newdecisionscreen.screens.quiz.ArrangeScreen
 import com.molokosoft.decisionengine.newdecisionscreen.screens.quiz.MultipleChoiceScreen
+import com.molokosoft.decisionengine.newdecisionscreen.screens.quiz.QuizProgressFrame
 import com.molokosoft.decisionengine.newdecisionscreen.screens.quiz.SliderScreen
 import com.molokosoft.decisionengine.newdecisionscreen.screens.quiz.TextAnswerScreen
 import com.molokosoft.decisionengine.newdecisionscreen.screens.quiz.YesNoScreen
@@ -63,16 +64,6 @@ sealed class DecisionScreen {
 
     data object QuizGeneratingScreen : DecisionScreen()
     data object QuizEvaluationScreen : DecisionScreen()
-
-    data object TextAnswerScreen : DecisionScreen()
-
-    data object YesNoScreen : DecisionScreen()
-
-    data object MultipleChoiceScreen : DecisionScreen()
-
-    data object ArrangeScreen : DecisionScreen()
-
-    data object SliderScreen : DecisionScreen()
 
     data object NotAllowedScreen : DecisionScreen()
     data object ForbiddenInputScreen : DecisionScreen()
@@ -199,8 +190,13 @@ private fun EnterDecisionScreenContent(
         DecisionScreen.ChooseCommonDecision -> ChooseCommonDecisionScreen(
             modifier = modifier.fillMaxHeight(),
             onDecisionSelected = { decision ->
-                selectedCommonDecision = decision
-                currentScreen = DecisionScreen.ExplainCommonDecision
+                if (decision.category == DecisionCategory.OTHER) {
+                    selectedCommonDecision = null
+                    currentScreen = DecisionScreen.EnterDecisionName
+                } else {
+                    selectedCommonDecision = decision
+                    currentScreen = DecisionScreen.ExplainCommonDecision
+                }
             },
             onBackClicked = {
                 newDecisionViewModel.resetDraft()
@@ -214,23 +210,16 @@ private fun EnterDecisionScreenContent(
             if (decision != null) {
                 ExplainCommonDecisionScreen(
                     modifier = modifier.fillMaxHeight(),
-                    decisionTitle = decision.title,
-                    explanation = decision.explanation,
-                    exampleOptions = decision.exampleOptions,
+                    decision = decision,
                     onStartClicked = {
-                        if (decision.category == DecisionCategory.OTHER) {
-                            selectedCommonDecision = null
-                            currentScreen = DecisionScreen.EnterDecisionName
-                        } else {
-                            newDecisionViewModel.setTitle(decision.title)
-                            newDecisionViewModel.setDecisionType(false)
-                            currentScreen = DecisionScreen.EnterDecisionOptions
-                            scope.launch {
-                                newDecisionViewModel.generateQuiz(
-                                    decisionTitle = decision.title,
-                                    category = decision.category.name.lowercase().replaceFirstChar { it.uppercase() }
-                                )
-                            }
+                        newDecisionViewModel.setTitle(decision.title)
+                        newDecisionViewModel.setDecisionType(false)
+                        currentScreen = DecisionScreen.EnterDecisionOptions
+                        scope.launch {
+                            newDecisionViewModel.generateQuiz(
+                                decisionTitle = decision.title,
+                                category = decision.category.name.lowercase().replaceFirstChar { it.uppercase() }
+                            )
                         }
                     },
                     onBackClicked = {
@@ -253,13 +242,14 @@ private fun EnterDecisionScreenContent(
                 )
             )
 
-            QuizGenerationState.EvaluatingTextAnswer -> WaitingScreenWithRotatingLogo(
-                modifier = modifier.fillMaxHeight(),
-                texts = listOf(
-                    "Looking for the priorities in your answer...",
-                    "Updating your decision profile..."
+            is QuizGenerationState.EvaluatingTextAnswer -> QuizProgressFrame(state.progress, modifier) {
+                WaitingScreenWithRotatingLogo(
+                    texts = listOf(
+                        "Looking for the priorities in your answer...",
+                        "Updating your decision profile..."
+                    )
                 )
-            )
+            }
 
             is QuizGenerationState.Ready -> QuizStartScreen(
                 modifier = modifier
@@ -268,80 +258,85 @@ private fun EnterDecisionScreenContent(
                 subtitle = state.response.result.description,
                 onStartClicked = {
                     newDecisionViewModel.startQuiz()
+                },
+                onCancelConfirmed = {
+                    currentScreen = if (yesOrNoDecision) {
+                        DecisionScreen.EnterDecisionName
+                    } else {
+                        DecisionScreen.EnterDecisionOptions
+                    }
                 }
             )
 
-            is QuizGenerationState.Question -> when (val question = state.question) {
-                is YesNoQuizQuestion -> YesNoScreen(
-                    modifier = modifier
-                        .fillMaxHeight(),
-                    question = question.question,
-                    onNextClicked = {
-                        newDecisionViewModel.advanceQuiz(QuizAnswer.YesNo(it))
-                    },
-                    onBackClicked = {
-                        newDecisionViewModel.returnToQuizStartScreen()
-                    }
-                )
-
-                is TextInputQuizQuestion -> TextAnswerScreen(
-                    modifier = modifier
-                        .fillMaxHeight(),
-                    question = question.question,
-                    onNextClicked = {
-                        newDecisionViewModel.advanceQuiz(QuizAnswer.TextInput(it))
-                    },
-                    onBackClicked = {
-                        newDecisionViewModel.returnToQuizStartScreen()
-                    }
-                )
-
-                is MultipleChoiceQuizQuestion -> MultipleChoiceScreen(
-                    modifier = modifier
-                        .fillMaxHeight(),
-                    question = question.question,
-                    options = question.config.answers.map { it.label },
-                    onNextClicked = { selectedIndex ->
-                        question.config.answers.getOrNull(selectedIndex)?.let { answer ->
-                            newDecisionViewModel.advanceQuiz(
-                                QuizAnswer.MultipleChoice(answer.id, answer.label)
-                            )
+            is QuizGenerationState.Question -> QuizProgressFrame(state.progress, modifier) {
+                val questionModifier = Modifier.fillMaxHeight()
+                when (val question = state.question) {
+                    is YesNoQuizQuestion -> YesNoScreen(
+                        modifier = questionModifier,
+                        question = question.question,
+                        onNextClicked = {
+                            newDecisionViewModel.advanceQuiz(QuizAnswer.YesNo(it))
+                        },
+                        onBackClicked = {
+                            newDecisionViewModel.returnToQuizStartScreen()
                         }
-                    },
-                    onBackClicked = {
-                        newDecisionViewModel.returnToQuizStartScreen()
-                    }
-                )
+                    )
 
-                is ArrangeQuizQuestion -> ArrangeScreen(
-                    modifier = modifier
-                        .fillMaxHeight(),
-                    question = question.question,
-                    options = question.config.items.map { it.label },
-                    onNextClicked = { rankedItems ->
-                        newDecisionViewModel.advanceQuiz(QuizAnswer.Arrange(rankedItems))
-                    },
-                    onBackClicked = {
-                        newDecisionViewModel.returnToQuizStartScreen()
-                    }
-                )
+                    is TextInputQuizQuestion -> TextAnswerScreen(
+                        modifier = questionModifier,
+                        question = question.question,
+                        onNextClicked = {
+                            newDecisionViewModel.advanceQuiz(QuizAnswer.TextInput(it))
+                        },
+                        onBackClicked = {
+                            newDecisionViewModel.returnToQuizStartScreen()
+                        }
+                    )
 
-                is SliderQuizQuestion -> SliderScreen(
-                    modifier = modifier
-                        .fillMaxHeight(),
-                    question = question.question,
-                    minValue = question.config.min,
-                    maxValue = question.config.max,
-                    step = question.config.step,
-                    minLabel = question.config.minLabel,
-                    maxLabel = question.config.maxLabel,
-                    onNextClicked = { value ->
-                        newDecisionViewModel.advanceQuiz(QuizAnswer.Slider(value))
-                    },
-                    onBackClicked = {
-                        newDecisionViewModel.returnToQuizStartScreen()
-                    }
-                )
+                    is MultipleChoiceQuizQuestion -> MultipleChoiceScreen(
+                        modifier = questionModifier,
+                        question = question.question,
+                        options = question.config.answers.map { it.label },
+                        onNextClicked = { selectedIndex ->
+                            question.config.answers.getOrNull(selectedIndex)?.let { answer ->
+                                newDecisionViewModel.advanceQuiz(
+                                    QuizAnswer.MultipleChoice(answer.id, answer.label)
+                                )
+                            }
+                        },
+                        onBackClicked = {
+                            newDecisionViewModel.returnToQuizStartScreen()
+                        }
+                    )
+
+                    is ArrangeQuizQuestion -> ArrangeScreen(
+                        modifier = questionModifier,
+                        question = question.question,
+                        options = question.config.items.map { it.label },
+                        onNextClicked = { rankedItems ->
+                            newDecisionViewModel.advanceQuiz(QuizAnswer.Arrange(rankedItems))
+                        },
+                        onBackClicked = {
+                            newDecisionViewModel.returnToQuizStartScreen()
+                        }
+                    )
+
+                    is SliderQuizQuestion -> SliderScreen(
+                        modifier = questionModifier,
+                        question = question.question,
+                        minValue = question.config.min,
+                        maxValue = question.config.max,
+                        step = question.config.step,
+                        minLabel = question.config.minLabel,
+                        maxLabel = question.config.maxLabel,
+                        onNextClicked = { value ->
+                            newDecisionViewModel.advanceQuiz(QuizAnswer.Slider(value))
+                        },
+                        onBackClicked = {
+                            newDecisionViewModel.returnToQuizStartScreen()
+                        }
+                    )
+                }
             }
 
             QuizGenerationState.Completed -> Unit
@@ -350,6 +345,7 @@ private fun EnterDecisionScreenContent(
         DecisionScreen.QuizEvaluationScreen -> QuizEvaluationComposable(
             modifier = modifier.fillMaxHeight(),
             criteria = quizEvaluationData.criteria,
+            onCriterionAdded = newDecisionViewModel::addQuizCriterion,
             onImportanceChanged = newDecisionViewModel::updateQuizCriterionImportance,
             onContinue = { criteria ->
                 newDecisionViewModel.applyQuizCriteriaToDraft(criteria)
@@ -358,32 +354,6 @@ private fun EnterDecisionScreenContent(
             onBackClicked = {
                 newDecisionViewModel.returnToQuizStartScreen()
                 currentScreen = DecisionScreen.QuizGeneratingScreen
-            }
-        )
-
-        DecisionScreen.TextAnswerScreen -> TextAnswerScreen(
-            modifier = modifier
-                .fillMaxHeight(),
-            question = "What decision would you like help with?",
-            onNextClicked = {
-                currentScreen = DecisionScreen.EnterDecisionName
-            },
-            onBackClicked = {
-                newDecisionViewModel.resetDraft()
-                onBackClicked()
-            }
-        )
-
-        DecisionScreen.YesNoScreen -> YesNoScreen(
-            modifier = modifier
-                .fillMaxHeight(),
-            question = "Is this the right decision for you?",
-            onNextClicked = {
-                currentScreen = DecisionScreen.EnterDecisionName
-            },
-            onBackClicked = {
-                newDecisionViewModel.resetDraft()
-                onBackClicked()
             }
         )
 
@@ -397,7 +367,8 @@ private fun EnterDecisionScreenContent(
                 Log.d("DecisionEngine", "resetDraft() in onBackClicked() in EnterDecisionNameScreen")
 
                 newDecisionViewModel.resetDraft()
-                onBackClicked()
+                selectedCommonDecision = null
+                currentScreen = DecisionScreen.ChooseCommonDecision
             },
             onNextClicked = { name, yesOrNoDecision ->
                 if (name.isBlank()) {
@@ -420,42 +391,6 @@ private fun EnterDecisionScreenContent(
                     newDecisionViewModel.generateQuiz(name)
                 }
             }
-        )
-
-        DecisionScreen.SliderScreen -> SliderScreen(
-            modifier = modifier
-                .fillMaxHeight(),
-            question = "How important is it that the university's location and surrounding lifestyle feel naturally compatible with the life you want?",
-            onNextClicked = {},
-            onBackClicked = {}
-        )
-
-        DecisionScreen.ArrangeScreen -> ArrangeScreen(
-            modifier = modifier
-                .fillMaxHeight(),
-            question = "Rank these foundations of your university decision from most to least important.",
-            options = listOf(
-                "An academic experience that fits me",
-                "A financially sustainable choice.",
-                "Strong preparation for life after graduation.",
-                "A campus where I feel I belong."
-            ),
-            onNextClicked = {},
-            onBackClicked = {}
-        )
-
-        DecisionScreen.MultipleChoiceScreen -> MultipleChoiceScreen(
-            modifier = modifier
-                .fillMaxHeight(),
-            question = "During your first month at university, which experience would most reassure you that you chose the right place?",
-            options = listOf(
-                "I am already meeting people who make me feel included.",
-                "The surrounding environment feels energizing and suits my lifestyle.",
-                "I know exactly where to find helpful guidance and support.",
-                "I get good grades an am well read into my classes."
-            ),
-            onBackClicked = {},
-            onNextClicked = {}
         )
 
         DecisionScreen.EnterDecisionOptions -> EnterDecisionOptionsScreen(
@@ -612,23 +547,23 @@ private fun EnterDecisionScreenContent(
         }
     }
 
-    if (enterOptionDialogOpen)
-        EnterOptionDialog(
-            onOptionEntered = { name, reversibility ->
-                if (name.isBlank()) {
-                    errorMessage = "A bit more please..." to "Please enter an option name."
-                    errorMessageDialogOpen = true
-                    return@EnterOptionDialog
-                }
+    if (enterOptionDialogOpen) {
+        val examples = selectedCommonDecision?.exampleOptions.orEmpty()
+        val exampleOption = examples.firstOrNull { it !in optionNames }
+            ?: examples.firstOrNull()
+            ?: "Option A"
 
-                newDecisionViewModel.setOption(Option(name = name, reversibility = reversibility))
+        EnterOptionDialog(
+            exampleOption = exampleOption,
+            onOptionEntered = { name ->
+                newDecisionViewModel.setOption(Option(name = name, reversibility = 5))
                 enterOptionDialogOpen = false
             },
             onDismissRequest = {
                 enterOptionDialogOpen = false
             }
         )
-    else if (errorMessageDialogOpen)
+    } else if (errorMessageDialogOpen)
         ErrorDialog(
             errorTitle = errorMessage.first,
             errorMessage = errorMessage.second,

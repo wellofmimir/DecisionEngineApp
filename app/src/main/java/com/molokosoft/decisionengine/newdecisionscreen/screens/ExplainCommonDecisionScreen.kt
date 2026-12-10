@@ -1,11 +1,8 @@
 package com.molokosoft.decisionengine.newdecisionscreen.screens
 
-import com.molokosoft.decisionengine.commonuielements.DecisionEngineLogo
-import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
-
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,24 +23,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.molokosoft.decisionengine.theme.DecisionBlue
+import com.molokosoft.decisionengine.commonuielements.buttons.ActionButtonWithSecondaryText
 import com.molokosoft.decisionengine.theme.DecisionBlueLight
 import com.molokosoft.decisionengine.theme.LocalAppTypography
 
 @Composable
 fun ExplainCommonDecisionScreen(
-    decisionTitle: String,
-    explanation: String,
-    exampleOptions: List<String>,
+    decision: CommonDecision,
     onStartClicked: () -> Unit,
     onBackClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val typography = LocalAppTypography.current
+    val symbolSize = LocalConfiguration.current.screenWidthDp.dp * 0.5f
 
     Box(
         modifier = modifier
@@ -57,9 +56,16 @@ fun ExplainCommonDecisionScreen(
                 .padding(bottom = 120.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            DecisionEngineLogo()
+            Spacer(modifier = Modifier.height(64.dp))
+            Image(
+                painter = painterResource(id = decision.iconResource),
+                contentDescription = null,
+                modifier = Modifier.size(symbolSize),
+                colorFilter = ColorFilter.tint(decision.tileColor)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = decisionTitle,
+                text = decision.introTitle,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp),
@@ -70,7 +76,7 @@ fun ExplainCommonDecisionScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = explanation,
+                text = decision.explanation,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp),
@@ -96,7 +102,7 @@ fun ExplainCommonDecisionScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                exampleOptions.forEach { option ->
+                decision.exampleOptions.forEach { option ->
                     Box(
                         modifier = Modifier
                             .heightIn(min = 48.dp, max = 64.dp)
